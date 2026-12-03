@@ -10,14 +10,14 @@
     <package>com.applovin.mediation:bidmachine-adapter:3.1.1.0</package>
     <package>com.applovin.mediation:bigoads-adapter:5.5.1.2</package>
     <package>com.applovin.mediation:bytedance-adapter:6.4.0.5.0</package>
-    <package>com.applovin.mediation:facebook-adapter:[6.20.0.0]</package>
+    <package>com.applovin.mediation:facebook-adapter:[6.22.1.0]</package>
     <package>com.applovin.mediation:fyber-adapter:8.3.5.1</package>
     <package>com.applovin.mediation:google-adapter:[23.6.0.0]</package>
     <package>com.applovin.mediation:google-ad-manager-adapter:[23.6.0.0]</package>
     <package>com.applovin.mediation:inmobi-adapter:10.8.0.0</package>
     <package>com.applovin.mediation:mintegral-adapter:16.9.31.0</package>
     <package>com.applovin.mediation:smaato-adapter:22.7.2.3</package>
-    <package>com.applovin.mediation:unityads-adapter:4.13.0.0</package>
+    <package>com.applovin.mediation:unityads-adapter:4.22.0.0</package>
     <package>com.applovin.mediation:vungle-adapter:7.4.2.1</package>
     <package>com.applovin.mediation:yandex-adapter:8.5.0.0</package>
     <package>com.applovin.mediation:yso-network-adapter:1.2.7.1</package>
