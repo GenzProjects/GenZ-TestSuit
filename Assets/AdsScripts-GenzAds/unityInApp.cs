@@ -221,6 +221,8 @@ public class unityInApp : MonoBehaviour
     {
         Debug.Log($"[IAP] Products fetched: {products?.Count ?? 0}");
         GenZLog.Ok("IAP", "products", $"{products?.Count ?? 0} fetched");
+        ArePricesReady = products != null && products.Count > 0;
+        PricesReady?.Invoke();
         if (fetchPurchasesAfterProducts)
         {
             _store.FetchPurchases();
@@ -245,12 +247,14 @@ public class unityInApp : MonoBehaviour
     {
         // Extract cross-store product id from the first (and only) cart item in v5:
         string productId = null;
+        Product product = null;
         try
         {
             var items = order?.CartOrdered?.Items(); // IReadOnlyList<CartItem>
             if (items != null && items.Count > 0 && items[0]?.Product != null)
             {
-                productId = items[0].Product.definition?.id; // <-- v5: ProductDefinition.id
+                product = items[0].Product;
+                productId = product.definition?.id; // <-- v5: ProductDefinition.id
             }
         }
         catch { /* ignore parse errors */ }
@@ -270,7 +274,41 @@ public class unityInApp : MonoBehaviour
         _store.ConfirmPurchase(order);
         SetLoadingScreen(false);
         ClearAppOpenSkipLater();
-        if (granted) ShowSuccessScreen(); // only for a purchase made in this session, not a restored order
+        if (granted)
+        {
+            SendBusinessEvent(product, productId);
+            ShowSuccessScreen(); // only for a purchase made in this session, not a restored order
+        }
+    }
+
+    /// <summary>
+    /// GameAnalytics Business event for a purchase made in this session. It is what marks the user as paying
+    /// (the "Is paying" dimension) and fills Revenue / ARPPU. Amount is in cents of the store's local currency
+    /// (GameAnalytics converts it to USD); item type = what was bought, item id = the product id's last part.
+    /// </summary>
+    private static void SendBusinessEvent(Product product, string productId)
+    {
+        try
+        {
+            var meta = product?.metadata;
+            string currency = meta?.isoCurrencyCode;
+            if (string.IsNullOrEmpty(currency) || meta.localizedPrice <= 0m)
+            {
+                Debug.LogWarning($"[IAP] No price/currency for '{productId}': GameAnalytics business event not sent.");
+                return;
+            }
+            int cents = (int)Math.Round(meta.localizedPrice * 100m);
+            string id = productId ?? "unknown";
+            int dot = id.LastIndexOf('.');
+            string itemId = dot >= 0 && dot < id.Length - 1 ? id.Substring(dot + 1) : id; // e.g. "coins5000"
+            string itemType = itemId.StartsWith("coins") ? "Coins" : itemId.Contains("removeads") ? "RemoveAds" : "Bundle";
+            GameAnalyticsSDK.GameAnalytics.NewBusinessEvent(currency, cents, itemType, itemId, "Shop");
+            Debug.Log($"[IAP] GameAnalytics business event: {currency} {cents} {itemType}/{itemId}");
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning($"[IAP] GameAnalytics business event failed: {e.Message}");
+        }
     }
 
     private void OnPurchaseFailed(FailedOrder failed)
@@ -303,5 +341,42 @@ public class unityInApp : MonoBehaviour
     private void OnPurchasesFetchFailed(PurchasesFetchFailureDescription desc)
     {
         //  Debug.LogError($"[IAP] FetchPurchases FAILED. Reason: {desc?.Reason} | msg: {desc?.Message}");
+    }
+
+    /// <summary>
+    /// Raised once the store's products (and so their prices) have arrived; screens showing prices can refresh then.
+    /// </summary>
+    public static event Action PricesReady;
+
+    /// <summary>What <see cref="GetPrice"/> returns when the price can't be fetched.</summary>
+    public const string PriceUnavailable = "BUY";
+
+    // Enter Play Mode without domain reload keeps statics: drop listeners from the last session.
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStatics() => PricesReady = null;
+
+    /// <summary>True once the products have been fetched, so <see cref="GetPrice"/> returns store prices.</summary>
+    public bool ArePricesReady { get; private set; }
+
+    /// <summary>
+    /// The price of an IAP product as the store shows it, in the player's local currency and format
+    /// (e.g. "$2.99", "Rs 450.00", "2,99 €"). Use the id as in AdsIds.InAppIds (case doesn't matter).
+    /// Returns "BUY" (or <paramref name="fallback"/>) when the price can't be fetched: store not connected, products not
+    /// fetched yet, or the id isn't in the catalog; refresh on <see cref="PricesReady"/>.
+    /// </summary>
+    public string GetPrice(string productId, string fallback = PriceUnavailable)
+    {
+        if (_store == null || string.IsNullOrEmpty(productId)) return fallback;
+        try
+        {
+            var product = _store.GetProductById(productId.ToLowerInvariant()) ?? _store.GetProductById(productId);
+            string price = product?.metadata?.localizedPriceString;
+            return string.IsNullOrEmpty(price) ? fallback : price;
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning($"[IAP] GetPrice('{productId}') failed: {e.Message}");
+            return fallback;
+        }
     }
 }
