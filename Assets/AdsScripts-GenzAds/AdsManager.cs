@@ -391,15 +391,21 @@ public class AdsManager : MonoBehaviour
     private void OnRewardedAdReceivedRewardEvent(string adUnitId, MaxSdk.Reward reward, MaxSdkBase.AdInfo adInfo)
     {
         rewardRequestTime = 0;
+        Invoke(nameof(GrantRewardToUser), 0.25f);
         LoadRewardedAd();
-        _rewarded?.Invoke(); // a null callback would throw and skip the timer reset below
-
+        
         AdsGapTimer.instance.ResetTimer();
         
         #if UNITY_IOS
         AudioSettings.Reset(AudioSettings.GetConfiguration());
         #endif
     }
+
+    void GrantRewardToUser()
+    {
+        _rewarded?.Invoke(); // a null callback would throw and skip the timer reset below
+    }
+
     public void ShowRewardedAd(Rewarded rewarded)
     {
             _rewarded = rewarded;

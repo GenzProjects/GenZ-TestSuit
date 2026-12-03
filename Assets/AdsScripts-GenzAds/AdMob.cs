@@ -328,12 +328,12 @@ public class AdMob : MonoBehaviour
                 rewardedAd.Show((Reward reward) =>
                 {
                     isreward = true;
-                    AdsManager.instance._rewarded?.Invoke();
+                  
                     AdsGapTimer.instance.ResetTimer();
                     Invoke(nameof(DelayRequest), 0.3f);
                 });
+                Invoke(nameof(GrantRewardToUser), 0.25f);
                 AdsManager.instance.isPausedDuetoAd = true;
-
                 GA_Aanalytics.GA_RewardedEventADMOB();
             }
             else
@@ -344,6 +344,11 @@ public class AdMob : MonoBehaviour
                 RequesRewardAd();
             }
       
+    }
+    
+    void GrantRewardToUser()
+    {
+        AdsManager.instance._rewarded?.Invoke();
     }
 
     public bool HasRewardedAvaiable()
@@ -367,23 +372,15 @@ public class AdMob : MonoBehaviour
     void DelayRequest()
     {
         if (PlayerPrefs.GetInt("AdsStop") == 1) return;
-
-        try
-        {
-            RequesRewardAd();
-        }
-        catch { }
-
+        
+        RequesRewardAd();
+        
     }
     #endregion
     public void DestroyBanner()
     {
-        try
-        {
             if (bannerView != null)
                 bannerView.Destroy();
-        }
-        catch { }
     }
 
     public void paidEvent(AdValue adValue, AppmetricaAnalytics.AdFormat _adFormat, string _adId, string _placementName)
