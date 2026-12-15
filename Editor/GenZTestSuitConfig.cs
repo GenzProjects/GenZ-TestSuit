@@ -1,4 +1,4 @@
-// GenZ-TestSuit-v1.0.1
+// GenZ-TestSuit-v1.4.1
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -10,7 +10,7 @@ namespace GenZ.TestSuit
     /// <summary>The tool's release name, shown in the window and the copied report. Raise it with each release.</summary>
     public static class GenZTestSuitInfo
     {
-        public const string Version = "1.0.1";
+        public const string Version = "1.4.1";
         public const string Name = "GenZ-TestSuit-v" + Version;
 
         /// <summary>

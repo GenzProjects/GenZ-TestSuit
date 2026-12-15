@@ -2,7 +2,8 @@
 
 The detailed history is in §10 of [Documentation~/GenZ-TestSuit.md](Documentation~/GenZ-TestSuit.md).
 
-## [1.0.2] - Unreleased
+## [1.4.1] - GenZ-TestSuit-v1.4.1 (2026-12-15)
+- Version jumps from 1.0.1 to 1.4.1 to match GenZ Ads v1.4.1, the release it targets.
 - **Deep test: AdMob App Open Show never showed the ad.** The row set `AdMob.isPausedDuetoAd=false` for the call, but GenZ Ads v1.33+ keeps that flag on `AdsManager`, so the panel couldn't set it and the Show failed before calling the game. Row names may now list alternatives (`A.x|B.x`): the App Open row and the watch list use `AdsManager.isPausedDuetoAd|AdMob.isPausedDuetoAd`, setting every one the game has. Config v14 resets the deep test rows to the new defaults. A Show on a format that isn't loaded now says so in red instead of a green "called".
 - **Deep test phone panel:** an **Ad status** list for all 8 formats (MAX Interstitial/Rewarded/Banner/MREC, AdMob Interstitial/Rewarded/Banner/App Open) for the whole session: not requested, loading, loaded (network), showing, failed (code + message), or no ad after 30 s. Each row shows its formats' status. AdMob is read from the game's own ad fields by reflection (no ad script change). New buttons **MAX Adapters** (every adapter in the build with adapter and SDK versions) and **Auto Check All Ads** (the formats not loaded even once this session).
 - **Panel updates:** Apply Test Environment replaces the project's panel whenever it differs from the package's (whole file), not only when the release line changes.
