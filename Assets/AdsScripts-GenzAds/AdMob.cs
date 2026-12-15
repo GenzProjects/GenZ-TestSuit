@@ -1,4 +1,4 @@
-// GenzMonetization-v1.33
+// GenzMonetization-v1.4
 using AdjustSdk;
 using GameAnalyticsSDK;
 using GoogleMobileAds;

@@ -1,4 +1,4 @@
-// GenzMonetization-v1.33
+// GenzMonetization-v1.4
 using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -12,7 +12,7 @@ using Unity.Advertisement.IosSupport; // com.unity.ads.ios-support: only compile
 /// order the two switches set, and loads the next scene once Firebase Remote Config is fetched or Remote Fetch Timeout
 /// passes (whichever comes first). Monetization never starts before consent.
 ///
-/// waitForConsentToLoadFirebase  On: analytics start once consent is given (first session: on Accept; later sessions: at launch).
+// /// waitForConsentToLoadFirebase  On: analytics start once consent is given (first session: on Accept; later sessions: at launch).
 ///                               Off: analytics start at launch, before consent.
 /// waitForFirebaseForAdLoading   On: after consent, monetization starts once Remote Config is fetched or the timeout passes.
 ///                               Off: monetization starts as soon as consent is given.
@@ -87,14 +87,28 @@ public class ConsentManager : MonoBehaviour
         bool device = Application.platform == RuntimePlatform.IPhonePlayer;
         if (device && status == ATTrackingStatusBinding.AuthorizationTrackingStatus.NOT_DETERMINED)
         {
-            ATTrackingStatusBinding.RequestAuthorizationTracking();
-            float end = Time.realtimeSinceStartup + Mathf.Max(0f, attPromptTimeout);
-            do
+            // iOS drops the request (answers 0, shows nothing) if the app isn't active yet. Awake runs before
+            // applicationDidBecomeActive, so wait for focus and a short settle delay before asking.
+            const float settleDelay = 0.5f, retryEvery = 2f;
+            float waited = 0f, sinceRequest = 0f;
+            bool requested = false;
+            while (status == ATTrackingStatusBinding.AuthorizationTrackingStatus.NOT_DETERMINED && waited < Mathf.Max(0f, attPromptTimeout))
             {
-                yield return null; // the game is paused while the prompt is open; this resumes after the answer
+                yield return null;
                 status = ATTrackingStatusBinding.GetAuthorizationTrackingStatus();
+                if (!Application.isFocused) continue; // not active yet, or the prompt is open: don't count this time
+
+                float dt = Mathf.Min(Time.unscaledDeltaTime, 0.1f);
+                waited += dt;
+                sinceRequest += dt;
+                // First ask once active + settled; ask again if iOS dropped it (still focused, still undetermined).
+                if ((!requested && waited >= settleDelay) || (requested && sinceRequest >= retryEvery))
+                {
+                    ATTrackingStatusBinding.RequestAuthorizationTracking();
+                    requested = true;
+                    sinceRequest = 0f;
+                }
             }
-            while (status == ATTrackingStatusBinding.AuthorizationTrackingStatus.NOT_DETERMINED && Time.realtimeSinceStartup < end);
         }
 
         // Editor with the iOS target has no prompt: treated as allowed so UMP can be tested.

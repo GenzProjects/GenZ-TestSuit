@@ -732,7 +732,7 @@ Transform:
   m_GameObject: {fileID: 682188444}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 44.79086, y: 405.61774, z: 0}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -1011,7 +1011,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: fd1cd63f76b6c6f4ca3b0f6228f552da, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  AppOpenId: 
+  AppOpenId: ca-app-pub-9917171224118880/1815974775
   screenOrientation: 1
 --- !u!114 &851040292
 MonoBehaviour:
@@ -1027,10 +1027,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   isPausedDuetoAd: 0
   maxSdkKey: RTBTCZ8AIR95WgA68ZT048wTn3IVHXE0TtQJK4n486yzzqHNiUxCxfLkJANThkPLEvF3dgxN8EP8Ze0a6iShXp
-  InterstitialAdUnitId: 
-  RewardedAdUnitId: 
-  BannerAdUnitId: 
-  MRecAdUnitId: 
+  InterstitialAdUnitId: 638fc1b22690a05f
+  RewardedAdUnitId: b0eec59dd48bf2cf
+  BannerAdUnitId: 73ee47ba0ae71969
+  MRecAdUnitId: a5eeeacd2687d60b
   bannerPosition: 7
   isBannerShowing: 0
   videWatchedFromMaxSdk: 1
@@ -1048,9 +1048,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   isTestIdOn: 0
-  bannerID: 
-  interstitialID: 
-  rewardID: 
+  bannerID: ca-app-pub-9917171224118880/8022290470
+  interstitialID: ca-app-pub-9917171224118880/6709208802
+  rewardID: ca-app-pub-9917171224118880/4353179211
   adPosition: 1
   callBackObject: {fileID: 0}
   _appOpen: {fileID: 851040291}
@@ -1066,27 +1066,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ef08069eabdabaa45a9bc3ec5f0225ac, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  InAppIds:
-  - Id: com.gps.onego.line.puzzle.vip
-    Type: 0
-    removeads: 0
-    unLockAll: 0
-  - Id: com.gps.onego.line.puzzle.removeads
-    Type: 1
-    removeads: 1
-    unLockAll: 0
-  - Id: com.gps.onego.line.puzzle.solver
-    Type: 0
-    removeads: 0
-    unLockAll: 0
-  - Id: com.gps.onego.line.puzzle.solver2
-    Type: 0
-    removeads: 0
-    unLockAll: 0
-  - Id: com.gps.onego.line.puzzle.solver3
-    Type: 0
-    removeads: 0
-    unLockAll: 0
+  InAppIds: []
   inAppGameObject: {fileID: 0}
 --- !u!1 &1009735396
 GameObject:
