@@ -11,13 +11,13 @@ It is a stripped copy of the game "One Go Line Puzzle" (package `com.gps.onego.l
 ### Versions
 
 - **GenZ Ads v1.4.1** (developed as v1.33, renamed v1.4 on 2026-12-03, then v1.4.1 on 2026-12-15): in development (since 2026-11-10). Ads changes go in `Assets/AdsScripts-GenzAds/` and are listed under the v1.4.1 heading of its `Release.txt` (released: v1.32). Every script starts with `// GenzMonetization-v1.4.1`. The suite expects it (`GenZTestSuitInfo.AdsScriptsVersion` = `1.4.1`) and its messages say v1.4.1; its code names stay `V133`, `NewIn133`, `requiredScriptsV133` (any version ≥ 1.33 is strict), and it compares versions as decimals (1.33 < 1.4 < 1.4.1 < 1.41).
-- **GenZ Test Suit 1.0.1**: released 2026-11-20 as **GenZ-TestSuit-v1.0.1** (tag `v1.0.1`, GitHub release marked Latest; before it: 1.0.0 / GenZ-TestSuit-v1.0). Updated in place 2026-11-24 at the user's request (SKAdNetwork IDs and Android optional features checks, config v13): tag `v1.0.1` was moved to package commit `4b8a42c` and the release notes got an "Updated 2026-11-24" part. All release markers are at 1.0.1: `GenZTestSuitInfo.Version`, the `// GenZ-TestSuit-v…` first lines, `package.json`, and the README's `#v1.0.1` tag.
-- New suite changes go in the package under the `## [<next version>] - Unreleased` heading at the top of `CHANGELOG.md` (now `[1.0.2]`, config v14) and a matching entry in §10 of `Documentation~/GenZ-TestSuit.md`. The release markers stay at 1.0.1 until the release steps below are run (the README's `#v…` tag must always point to a tag that exists).
+- **GenZ Test Suit 1.4.1**: released 2026-12-15 as **GenZ-TestSuit-v1.4.1** (tag `v1.4.1` on package commit `a67aa3e`, GitHub release marked Latest). Numbered to match GenZ Ads v1.4.1, so it jumps from 1.0.1; it holds the work first listed as 1.0.2 (deep test App Open fix and Ad status list, iOS bundle ID as "This project", Game list pick saved, config v14, targets GenZ Ads v1.4.1). Before it: 1.0.1 (2026-11-20, updated in place 2026-11-24: tag `v1.0.1` moved to `4b8a42c`), 1.0.0 / GenZ-TestSuit-v1.0. All release markers are at 1.4.1: `GenZTestSuitInfo.Version`, the `// GenZ-TestSuit-v…` first lines, `package.json`, and the README's `#v1.4.1` tag.
+- New suite changes go in the package under a new `## [<next version>] - Unreleased` heading at the top of `CHANGELOG.md` (none open since 1.4.1; config is v14) and a matching entry in §10 of `Documentation~/GenZ-TestSuit.md`. The release markers stay at 1.4.1 until the release steps below are run (the README's `#v…` tag must always point to a tag that exists).
 - When a suite check depends on something new in v1.33 (a new `GenZLog` line, Remote Config key, ad script method), keep it working on v1.32 games too (plug and play), or make it a warning rather than a failure.
 
 ### Where the suite's code lives
 
-The suite is **not** in `Assets/`. It is a local UPM package in a sibling folder, its own git checkout (same `GenZ-TestSuit` remote, local branch `main`, tags `v1.0.0`, `v1.0.1`). The package's `main` reaches GitHub only through its tags: `origin/main` holds this host project, an unrelated history, so never pull or push `main` from the package folder:
+The suite is **not** in `Assets/`. It is a local UPM package in a sibling folder, its own git checkout (same `GenZ-TestSuit` remote, local branch `main`, tags `v1.0.0`, `v1.0.1`, `v1.4.1`). The package's `main` reaches GitHub only through its tags: `origin/main` holds this host project, an unrelated history, so never pull or push `main` from the package folder:
 
 ```
 E:/GenzGitProjects/GenzTestSuitFolder/
@@ -25,7 +25,7 @@ E:/GenzGitProjects/GenzTestSuitFolder/
 └─ com.genz.testsuit/     ← the package: Editor/*.cs, Editor/Templates/, Documentation~/, CHANGELOG.md, README.md, package.json
 ```
 
-`Packages/manifest.json` links it with `"com.genz.testsuit": "file:../../com.genz.testsuit"`; games install it by git URL (`…/GenZ-TestSuit.git#v1.0.1`). Edits to the suite go in that package folder and are committed there, not here. This repo only holds what the package creates in a project:
+`Packages/manifest.json` links it with `"com.genz.testsuit": "file:../../com.genz.testsuit"`; games install it by git URL (`…/GenZ-TestSuit.git#v1.4.1`). Edits to the suite go in that package folder and are committed there, not here. This repo only holds what the package creates in a project:
 - `Assets/GenZ-TestSuit/GenZTestSuitConfig.asset`: the per-project config (rules, sheet tabs, deep-test settings). Committed.
 - `Assets/GenZ-DeepTest/`: the phone panel `GenZDeepTestPanel.cs`, copied from the package's `Editor/Templates/GenZDeepTestPanel.cs.txt` by Apply Test Environment (replaced whenever it differs from the package's), plus `Resources/GenZDeepTest.json` and `link.xml` while the Test Environment is on.
 
@@ -48,7 +48,7 @@ Full docs: `com.genz.testsuit/Documentation~/GenZ-TestSuit.md`. Keep it updated 
 
 ## Releasing the suite
 
-Current release **GenZ-TestSuit-v1.0.1** (package `1.0.1`). The release name comes from `GenZTestSuitInfo.Version` in `Editor/GenZTestSuitConfig.cs`; shown in the window title, header and copied reports. The steps are in the package's `CHANGELOG.md`:
+Current release **GenZ-TestSuit-v1.4.1** (package `1.4.1`). The release name comes from `GenZTestSuitInfo.Version` in `Editor/GenZTestSuitConfig.cs`; shown in the window title, header and copied reports. The steps are in the package's `CHANGELOG.md`:
 1. Raise `GenZTestSuitInfo.Version`.
 2. Change the first line of every `Editor/*.cs` and of `Editor/Templates/GenZDeepTestPanel.cs.txt` to `// GenZ-TestSuit-v<version>` (projects detect an outdated panel by that line). New scripts must start with it too.
 3. Raise `version` in `package.json`.
