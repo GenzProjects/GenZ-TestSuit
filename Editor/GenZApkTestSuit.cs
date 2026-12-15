@@ -171,12 +171,14 @@ namespace GenZ.TestSuit
         public static string NewestApk() =>
             new DirectoryInfo(ProjectRoot).GetFiles("*.apk").OrderByDescending(f => f.LastWriteTimeUtc).FirstOrDefault()?.FullName;
 
-        public static string ProjectPackage => PlayerSettings.GetApplicationIdentifier(BuildTargetGroup.Android);
+        /// <summary>This project's package for the active build target: on iOS the bundle ID often differs from the Android package.</summary>
+        public static string ProjectPackage => GenZTestSuitConfig.PackageName;
 
         /// <summary>The game to test. Its version is only known (Player Settings) when it's this project.</summary>
-        public static ExpectedBuild Expected(string package, string gameName, string taichiImpressions)
+        /// <param name="forcedThisProject">The game was picked in the Game list and marked "This project".</param>
+        public static ExpectedBuild Expected(string package, string gameName, string taichiImpressions, bool forcedThisProject = false)
         {
-            bool thisProject = string.IsNullOrEmpty(package) || package == ProjectPackage;
+            bool thisProject = forcedThisProject || string.IsNullOrEmpty(package) || package == ProjectPackage;
             return new ExpectedBuild
             {
                 package = thisProject ? ProjectPackage : package,

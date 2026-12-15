@@ -17,7 +17,7 @@ namespace GenZ.TestSuit
         /// The GenZ ad scripts (AdsScripts-GenzAds) version this suite checks for: every script there starts with
         /// "// GenzMonetization-v&lt;version&gt;". Raise it with each GenZ Ads release (CodeCheckSettings.adsScriptsVersion overrides it per project).
         /// </summary>
-        public const string AdsScriptsVersion = "1.33";
+        public const string AdsScriptsVersion = "1.4.1";
         public const string AdsScriptsHeader = "GenzMonetization-v";
     }
 
@@ -57,7 +57,7 @@ namespace GenZ.TestSuit
             "AdMob|Admob", "AdsIds", "AdsManager", "Analytics", "AppmetricaAnalytics", "AppOpen_Code",
             "FirebaseManager", "GA_Aanalytics", "InAppCalling", "InAppReviewManager", "UmpManager", "unityInApp", "AdsGapTimer"
         };
-        [Tooltip("Scripts a GenZ Ads v1.33 (or newer) project must also have. A v1.32 project doesn't need them.")]
+        [Tooltip("Scripts a GenZ Ads v1.4.1 (or newer) project must also have. A v1.32 project doesn't need them.")]
         public string[] requiredScriptsV133 = { "RemoteConfigManager", "GenZLog", "ConsentManager" };
         [Tooltip("Interstitial cooldown timer class.")]
         public string gapTimerClass = "AdsGapTimer";
@@ -357,7 +357,7 @@ namespace GenZ.TestSuit
         [Tooltip("The panel's rows: each calls the game's own ad methods.")]
         public List<DeepAction> actions = DefaultActions();
         [Tooltip("'Class.field' values shown live at the top of the panel, e.g. the interstitial cooldown.")]
-        public string[] watch = { "AdsGapTimer.canShowAd", "AdsGapTimer.time", "AdsGapTimer.timeLeft", "AdsManager.useSdkVendorSwitch", "AdsManager.isBannerShowing", "AdMob.isPausedDuetoAd" };
+        public string[] watch = { "AdsGapTimer.canShowAd", "AdsGapTimer.time", "AdsGapTimer.timeLeft", "AdsManager.useSdkVendorSwitch", "AdsManager.isBannerShowing", "AdsManager.isPausedDuetoAd|AdMob.isPausedDuetoAd" };
 
         public static List<EnvSetting> DefaultSettings() => new List<EnvSetting>
         {
@@ -394,7 +394,9 @@ namespace GenZ.TestSuit
             new DeepAction("AdMob Banner").Load("AdMob.RequestBanner").Show("AdMob.bannerShow").Hide("AdMob.bannerHide")
                 .Before("AdsManager.HideBanner").During("AdsManager.isBannerShowing=false"), // bannerShow hides itself while MAX's banner is up
             new DeepAction("AdMob App Open").Load("AppOpen_Code.LoadOpenApp").Show("AppOpen_Code.ShowAppOpenAdIfAvailable")
-                .During("AdMob.isPausedDuetoAd=false"), // otherwise it skips the show and only clears the flag
+                // Otherwise it skips the show and only clears the flag. v1.33+ keeps the flag on AdsManager, older games on AdMob
+                // (or both): "A|B" sets every one the game has.
+                .During("AdsManager.isPausedDuetoAd|AdMob.isPausedDuetoAd=false"),
         };
     }
 
@@ -606,7 +608,7 @@ namespace GenZ.TestSuit
         static SheetTab StoresTab() => new SheetTab("Stors", "405200962");
         public const string DefaultAdsObjectName = "ADs";
         /// <summary>Bump when defaults change; older config assets are upgraded on load (rules reset, scene kept).</summary>
-        const int CurrentVersion = 13; // v13: integration.skAdNetworkIds (Helix), integration.optionalUsesFeatures
+        const int CurrentVersion = 14; // v14: deepTest App Open row sets AdsManager.isPausedDuetoAd|AdMob.isPausedDuetoAd. v13: integration.skAdNetworkIds (Helix), integration.optionalUsesFeatures
 
         // Must default to 0: assets saved before this field existed deserialize with the initializer value.
         [HideInInspector] public int configVersion;

@@ -72,16 +72,19 @@ namespace GenZ.TestSuit
             }
         }
 
-        /// <summary>The panel is up to date when its first line (the release comment) matches the package's.</summary>
+        /// <summary>The panel is up to date when it's the same as the package's template (line endings ignored), so a panel
+        /// change reaches projects even before the release line (first line) is raised.</summary>
         public static bool PanelCurrent
         {
             get
             {
                 var template = PanelTemplate;
                 if (template == null || !File.Exists(template)) return PanelInstalled;
-                return PanelInstalled && File.ReadLines(PanelScript).FirstOrDefault() == File.ReadLines(template).FirstOrDefault();
+                return PanelInstalled && Normalized(PanelScript) == Normalized(template);
             }
         }
+
+        static string Normalized(string path) => File.ReadAllText(path).Replace("\r\n", "\n").TrimEnd();
 
         /// <summary>Copies the package's panel into the game when it's missing or from another release. Returns what it did, or null.</summary>
         static string InstallPanel()
@@ -275,14 +278,21 @@ namespace GenZ.TestSuit
             var types = new Dictionary<string, Type>();
             foreach (var (where, spec) in References(s))
             {
-                var member = spec.Split('=')[0].Trim();
-                int dot = member.LastIndexOf('.');
-                var type = dot > 0 ? GameType(member.Substring(0, dot)) : null;
-                if (type == null) { problems.Add($"{where}: no class \"{(dot > 0 ? member.Substring(0, dot) : member)}\" in the game's scripts"); continue; }
-                types[type.FullName] = type;
-                var name = member.Substring(dot + 1);
-                if (type.GetMember(name, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static).Length == 0)
-                    problems.Add($"{where}: {type.Name} has no \"{name}\"");
+                // "A.x|B.x": alternatives for games that keep the member in different classes; one existing is enough.
+                var issues = new List<string>();
+                bool found = false;
+                foreach (var alt in spec.Split('=')[0].Split('|').Select(x => x.Trim()).Where(x => x.Length > 0))
+                {
+                    int dot = alt.LastIndexOf('.');
+                    var type = dot > 0 ? GameType(alt.Substring(0, dot)) : null;
+                    if (type == null) { issues.Add($"no class \"{(dot > 0 ? alt.Substring(0, dot) : alt)}\" in the game's scripts"); continue; }
+                    var name = alt.Substring(dot + 1);
+                    if (type.GetMember(name, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static).Length == 0)
+                    { issues.Add($"{type.Name} has no \"{name}\""); continue; }
+                    types[type.FullName] = type; // every existing alternative is kept in the build: the panel sets all of them
+                    found = true;
+                }
+                if (!found) problems.Add($"{where}: " + string.Join(" / ", issues));
             }
 
             var linker = new System.Text.StringBuilder("<linker>\n");

@@ -140,8 +140,8 @@ namespace GenZ.TestSuit
             var folder = AdsScriptsFolder(ctx);
             sec.Add("Checked as", CheckStatus.Info, "GenZ Ads " + ctx.pkg.Label,
                 $"Found from {ctx.pkg.how}. " + (ctx.pkg.V133
-                    ? "v1.33 features (consent screen, App Open skip on purchases, GenZLog, RemoteConfigManager) are required."
-                    : "Features added in v1.33 are only reported, not required."));
+                    ? "v1.4.1 features (consent screen, App Open skip on purchases, GenZLog, RemoteConfigManager) are required."
+                    : "Features added in v1.4.1 are only reported, not required."));
             if (folder == null)
             {
                 sec.Add("Ad scripts folder", CheckStatus.Warn, "not found",
@@ -175,7 +175,7 @@ namespace GenZ.TestSuit
                 sec.Add("Version header", ctx.pkg.V133 ? CheckStatus.Fail : CheckStatus.Info, "none",
                     ctx.pkg.V133
                         ? $"The scripts are v{ctx.pkg.version} ({ctx.pkg.how}) but none starts with \"// {header}{ctx.pkg.version}\": add it as the first line of every script in {folder}"
-                        : $"No script in {folder} starts with \"// {header}…\": a GenZ Ads v1.32 package (the line starts with v1.33). Checked as v1.32; the latest release is {header}{expected}");
+                        : $"No script in {folder} starts with \"// {header}…\": a GenZ Ads v1.32 package (the line starts with v1.4.1). Checked as v1.32; the latest release is {header}{expected}");
                 return;
             }
 
@@ -263,7 +263,7 @@ namespace GenZ.TestSuit
             var rm = System.IO.File.Exists(release) ? Regex.Match(System.IO.File.ReadAllText(release), @"\bv(\d+(?:\.\d+)+)") : Match.Empty;
             if (rm.Success) { p.version = rm.Groups[1].Value; p.how = "the newest entry in Release.txt (scripts have no version line)"; return p; }
             bool newer = files.Any(f => { var n = System.IO.Path.GetFileNameWithoutExtension(f); return n == "GenZLog" || n == "RemoteConfigManager"; });
-            p.version = newer ? "1.33" : "1.32";
+            p.version = newer ? GenZTestSuitInfo.AdsScriptsVersion : "1.32";
             p.how = newer ? "GenZLog / RemoteConfigManager are there (scripts have no version line)" : "no version line, no Release.txt, no GenZLog: an older package";
             return p;
         }
@@ -289,15 +289,25 @@ namespace GenZ.TestSuit
                 .OrderBy(d => d.Length).FirstOrDefault();
         }
 
-        // "1.33" vs "1.4": compared part by part as integers (1.33 is newer than 1.4, as the studio numbers releases).
+        // GenZ Ads versions are decimals: 1.32 < 1.33 < 1.4 (= 1.40) < 1.4.1 < 1.41 < 1.5. The first part compares as an integer, every
+        // later part as decimal digits (right-padded with zeros), so "1.4" is newer than "1.33" and equal to "1.40".
         static readonly Comparer<string> VersionComparer = Comparer<string>.Create((a, b) =>
         {
             var pa = (a ?? "").Split('.'); var pb = (b ?? "").Split('.');
             for (int i = 0; i < Math.Max(pa.Length, pb.Length); i++)
             {
-                int x = i < pa.Length && int.TryParse(pa[i], out var xa) ? xa : 0;
-                int y = i < pb.Length && int.TryParse(pb[i], out var yb) ? yb : 0;
-                if (x != y) return x.CompareTo(y);
+                string sa = i < pa.Length ? pa[i].Trim() : "", sb = i < pb.Length ? pb[i].Trim() : "";
+                if (i == 0)
+                {
+                    int x = int.TryParse(sa, out var xa) ? xa : 0;
+                    int y = int.TryParse(sb, out var yb) ? yb : 0;
+                    if (x != y) return x.CompareTo(y);
+                    continue;
+                }
+                sa = new string(sa.TakeWhile(char.IsDigit).ToArray()); sb = new string(sb.TakeWhile(char.IsDigit).ToArray());
+                int len = Math.Max(sa.Length, sb.Length);
+                int d = string.CompareOrdinal(sa.PadRight(len, '0'), sb.PadRight(len, '0'));
+                if (d != 0) return Math.Sign(d);
             }
             return 0;
         });
@@ -339,13 +349,13 @@ namespace GenZ.TestSuit
             if (v133.Count == 0) return;
             var missing133 = v133.Where(e => c.model.Class(e.Split('|')) == null).Select(e => e.Split('|')[0]).ToList();
             if (c.pkg.V133)
-                sec.Add("Required scripts (v1.33)", missing133.Count == 0 ? CheckStatus.Pass : CheckStatus.Fail,
+                sec.Add("Required scripts (v1.4.1)", missing133.Count == 0 ? CheckStatus.Pass : CheckStatus.Fail,
                     missing133.Count == 0 ? v133.Count + " found" : "Missing: " + string.Join(", ", missing133),
-                    missing133.Count == 0 ? "Every script GenZ Ads v1.33 adds is there"
-                                          : "These come with GenZ Ads v1.33: copy them from the release (the package's other scripts call them)");
+                    missing133.Count == 0 ? "Every script GenZ Ads v1.4.1 adds is there"
+                                          : "These come with GenZ Ads v1.4.1: copy them from the release (the package's other scripts call them)");
             else
-                sec.Add("Required scripts (v1.33)", CheckStatus.Info, "v1.32 package",
-                    $"Not required for v1.32 (they come with v1.33: {string.Join(", ", v133.Select(e => e.Split('|')[0]))})");
+                sec.Add("Required scripts (v1.4.1)", CheckStatus.Info, "v1.32 package",
+                    $"Not required for v1.32 (they come with v1.4.1: {string.Join(", ", v133.Select(e => e.Split('|')[0]))})");
         }
 
         // ================================================================= waterfall
@@ -1316,7 +1326,7 @@ namespace GenZ.TestSuit
                 if (!set.Success || set.Index > call.Index)
                 {
                     sec.Add($"{b.FullName}: sets {flagName} before the purchase", NewIn133(c), set.Success ? "after the call" : "not set",
-                        $"Set {flagName} = true before {call.Groups[1].Value}(): otherwise an App Open ad shows when the player returns from the store dialog (GenZ Ads v1.33)",
+                        $"Set {flagName} = true before {call.Groups[1].Value}(): otherwise an App Open ad shows when the player returns from the store dialog (GenZ Ads v1.4.1)",
                         b.File.path, callLine);
                     continue;
                 }
@@ -1345,7 +1355,7 @@ namespace GenZ.TestSuit
                     {
                         sec.Add($"{h.FullName}: clears {flagName}", NewIn133(c), "not cleared",
                             $"When a purchase {label}, {flagName} stays true if the store dialog didn't send the game to background (it's an overlay, so it often doesn't): "
-                            + $"the next real App Open ad is skipped. Set {flagName} = false a moment after the purchase ends (GenZ Ads v1.33)",
+                            + $"the next real App Open ad is skipped. Set {flagName} = false a moment after the purchase ends (GenZ Ads v1.4.1)",
                             h.File.path, h.Line);
                         continue;
                     }
@@ -1399,7 +1409,7 @@ namespace GenZ.TestSuit
                 if (!clearAfter.Success)
                     sec.Add($"{r.FullName}: clears {flagName} after the review", NewIn133(c), "not cleared",
                         $"{flagName} stays true after the review: the card is an overlay (and Google's quota often shows none), so the game may not go to background and "
-                        + $"the next real App Open ad is skipped. Set {flagName} = false a moment after LaunchReviewFlow ends (GenZ Ads v1.33)",
+                        + $"the next real App Open ad is skipped. Set {flagName} = false a moment after LaunchReviewFlow ends (GenZ Ads v1.4.1)",
                         r.File.path, launchLine);
                 else
                 {
@@ -1600,8 +1610,8 @@ namespace GenZ.TestSuit
             if (waiters.Count == 0)
                 sec.Add("Remote Config fetch reported", c.pkg != null && c.pkg.V133 ? CheckStatus.Warn : CheckStatus.Info, "no waiting screen",
                     c.pkg != null && c.pkg.V133
-                        ? "GenZ Ads v1.33, but nothing waits for the Remote Config fetch (FirebaseManager.isFetchCompleted / OnRemoteDataFetch): ConsentManager isn't used, so ads may start with default values"
-                        : "Nothing waits for the Remote Config fetch (FirebaseManager.isFetchCompleted / OnRemoteDataFetch; new in v1.33): not checked");
+                        ? "GenZ Ads v1.4.1, but nothing waits for the Remote Config fetch (FirebaseManager.isFetchCompleted / OnRemoteDataFetch): ConsentManager isn't used, so ads may start with default values"
+                        : "Nothing waits for the Remote Config fetch (FirebaseManager.isFetchCompleted / OnRemoteDataFetch; new in v1.4.1): not checked");
             else
             {
                 var w = waiters[0];

@@ -480,15 +480,21 @@ namespace GenZ.TestSuit
             foreach (var f in skan)
             {
                 var text = Read(f) ?? "";
-                bool sample = f.IndexOf("IOS IDFA Support", StringComparison.OrdinalIgnoreCase) >= 0
-                              || Regex.IsMatch(text, @"123456\.skadnetwork|""company_domain""\s*:\s*""company\.com""|\bDSP1\b|\bMMP1\b");
+                // Made-up IDs the package's samples carry. Only these fail: a file in the sample folder with real IDs is a warning.
+                var fake = Regex.Matches(text, @"123456\.skadnetwork|""company_domain""\s*:\s*""company\.com""|\bDSP1\b|\bMMP1\b")
+                    .Cast<Match>().Select(m => m.Value).Distinct().ToList();
+                bool sample = fake.Count > 0 || f.IndexOf("IOS IDFA Support", StringComparison.OrdinalIgnoreCase) >= 0;
                 bool url = !text.TrimStart().StartsWith("<") && !text.TrimStart().StartsWith("[") && !text.TrimStart().StartsWith("{");
                 if (!iosSupport)
                     sec.Add("SKAdNetwork file · " + f, CheckStatus.Info, "not read", "The com.unity.ads.ios-support package isn't installed, so this file isn't copied into Info.plist", f, 1);
-                else if (sample && !url)
+                else if (fake.Count > 0 && !url)
                     sec.Add("SKAdNetwork file · " + f, CheckStatus.Fail, "sample IDs",
-                        "A sample/test file from the iOS support package: its build step copies these IDs (e.g. 123456.skadnetwork, made-up DSP1/MMP1) into Info.plist. "
+                        $"A sample/test file from the iOS support package: its build step copies every SKAdNetworks file in Assets into Info.plist, including made-up IDs ({string.Join(", ", fake)}). "
                         + "Delete it (MAX already adds its networks' SKAdNetwork IDs)", f, 1);
+                else if (sample && !url)
+                    sec.Add("SKAdNetwork file · " + f, CheckStatus.Warn, "sample file",
+                        "In the iOS support package's sample folder: its IDs are real but are still copied into Info.plist. "
+                        + "MAX already adds its networks' SKAdNetwork IDs, so delete it unless you meant to add these", f, 1);
                 else if (sample)
                     sec.Add("SKAdNetwork file · " + f, CheckStatus.Warn, "downloads a list",
                         "A sample file from the iOS support package: at build time it downloads Unity's SKAdNetwork list and adds it to Info.plist (and the build needs internet). "
@@ -540,7 +546,7 @@ namespace GenZ.TestSuit
                         sec.Add($"SKAdNetwork ID · {network}", CheckStatus.Fail, "missing",
                             $"{id} isn't added to Info.plist on iOS builds, so {network} installs can't be attributed (SKAdNetwork). "
                             + "MAX only adds its own networks' IDs. Add a [PostProcessBuild] script that writes it into SKAdNetworkItems "
-                            + "(like AdsScripts-GenzAds/Editor/HelixSKAdNetwork.cs from GenZ Ads v1.33); no Xcode edit needed");
+                            + "(like AdsScripts-GenzAds/Editor/HelixSKAdNetwork.cs from GenZ Ads v1.4.1); no Xcode edit needed");
                 }
             }
         }

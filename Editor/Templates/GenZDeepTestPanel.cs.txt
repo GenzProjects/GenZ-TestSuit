@@ -45,7 +45,14 @@ namespace GenZ.DeepTest
         readonly Dictionary<string, Type> types = new Dictionary<string, Type>();
         readonly List<string> lines = new List<string>();
         Action rewardFor; // the row whose Show is waiting for the game's reward callback
-        bool open;
+        bool open, showAdapters, showCheck;
+        List<string> adapterLines;
+        string adapterHeader = "", checkResult = "";
+        bool checkFailed;
+
+        // SDK callbacks may come on a background thread: they're queued and run in Update.
+        readonly List<System.Action> posted = new List<System.Action>();
+        void Post(System.Action a) { lock (posted) posted.Add(a); }
         Vector3 lowPass;
         float nextToggle;
         Vector2 scroll;
@@ -118,27 +125,288 @@ namespace GenZ.DeepTest
             foreach (var a in settings.actions) state[a] = "";
 
             // Listening only: shows what MAX did after the game's code ran (the game's own handlers run as usual).
-            MaxSdkCallbacks.Interstitial.OnAdLoadedEvent += (id, info) => MaxEvent("Interstitial loaded", info);
-            MaxSdkCallbacks.Interstitial.OnAdLoadFailedEvent += (id, err) => MaxFail("Interstitial load failed", err);
-            MaxSdkCallbacks.Interstitial.OnAdDisplayedEvent += (id, info) => MaxEvent("Interstitial shown", info);
-            MaxSdkCallbacks.Interstitial.OnAdDisplayFailedEvent += (id, err, info) => MaxFail("Interstitial show failed", err);
-            MaxSdkCallbacks.Interstitial.OnAdHiddenEvent += (id, info) => MaxEvent("Interstitial closed", info);
-            MaxSdkCallbacks.Rewarded.OnAdLoadedEvent += (id, info) => MaxEvent("Rewarded loaded", info);
-            MaxSdkCallbacks.Rewarded.OnAdLoadFailedEvent += (id, err) => MaxFail("Rewarded load failed", err);
-            MaxSdkCallbacks.Rewarded.OnAdDisplayedEvent += (id, info) => MaxEvent("Rewarded shown", info);
-            MaxSdkCallbacks.Rewarded.OnAdDisplayFailedEvent += (id, err, info) => MaxFail("Rewarded show failed", err);
-            MaxSdkCallbacks.Rewarded.OnAdReceivedRewardEvent += (id, reward, info) => MaxEvent("Rewarded reward received", info);
-            MaxSdkCallbacks.Rewarded.OnAdHiddenEvent += (id, info) => MaxEvent("Rewarded closed", info);
-            MaxSdkCallbacks.Banner.OnAdLoadedEvent += (id, info) => MaxEvent("Banner loaded", info);
-            MaxSdkCallbacks.Banner.OnAdLoadFailedEvent += (id, err) => MaxFail("Banner load failed", err);
-            MaxSdkCallbacks.MRec.OnAdLoadedEvent += (id, info) => MaxEvent("MREC loaded", info);
-            MaxSdkCallbacks.MRec.OnAdLoadFailedEvent += (id, err) => MaxFail("MREC load failed", err);
+            // The game's own loads count too, so the status covers the whole session, also while the panel is closed.
+            MaxSdkCallbacks.Interstitial.OnAdLoadedEvent += (id, info) => MaxLoaded(MaxInter, info);
+            MaxSdkCallbacks.Interstitial.OnAdLoadFailedEvent += (id, err) => MaxLoadFailed(MaxInter, err);
+            MaxSdkCallbacks.Interstitial.OnAdDisplayedEvent += (id, info) => MaxShown(MaxInter, info);
+            MaxSdkCallbacks.Interstitial.OnAdDisplayFailedEvent += (id, err, info) => MaxShowFailed(MaxInter, err);
+            MaxSdkCallbacks.Interstitial.OnAdHiddenEvent += (id, info) => MaxClosed(MaxInter, info);
+            MaxSdkCallbacks.Rewarded.OnAdLoadedEvent += (id, info) => MaxLoaded(MaxReward, info);
+            MaxSdkCallbacks.Rewarded.OnAdLoadFailedEvent += (id, err) => MaxLoadFailed(MaxReward, err);
+            MaxSdkCallbacks.Rewarded.OnAdDisplayedEvent += (id, info) => MaxShown(MaxReward, info);
+            MaxSdkCallbacks.Rewarded.OnAdDisplayFailedEvent += (id, err, info) => MaxShowFailed(MaxReward, err);
+            MaxSdkCallbacks.Rewarded.OnAdReceivedRewardEvent += (id, reward, info) => Post(() => MaxEvent("Rewarded reward received", info));
+            MaxSdkCallbacks.Rewarded.OnAdHiddenEvent += (id, info) => MaxClosed(MaxReward, info);
+            MaxSdkCallbacks.Banner.OnAdLoadedEvent += (id, info) => MaxLoaded(MaxBanner, info);
+            MaxSdkCallbacks.Banner.OnAdLoadFailedEvent += (id, err) => MaxLoadFailed(MaxBanner, err);
+            MaxSdkCallbacks.MRec.OnAdLoadedEvent += (id, info) => MaxLoaded(MaxMrec, info);
+            MaxSdkCallbacks.MRec.OnAdLoadFailedEvent += (id, err) => MaxLoadFailed(MaxMrec, err);
 
             lowPass = Input.acceleration;
         }
 
         void MaxEvent(string what, MaxSdkBase.AdInfo info) => Add($"MAX: {what}" + (string.IsNullOrEmpty(info?.NetworkName) ? "" : " · " + info.NetworkName));
         void MaxFail(string what, MaxSdkBase.ErrorInfo err) => Add($"MAX: {what}: {err?.Code} {err?.Message}");
+
+        void MaxLoaded(AdFormat f, MaxSdkBase.AdInfo info) => Post(() =>
+        {
+            MaxEvent(f.name + " loaded", info);
+            Loaded(f, info?.NetworkName);
+        });
+        void MaxLoadFailed(AdFormat f, MaxSdkBase.ErrorInfo err) => Post(() =>
+        {
+            MaxFail(f.name + " load failed", err);
+            Failed(f, $"load failed: {err?.Code} {err?.Message}");
+        });
+        void MaxShown(AdFormat f, MaxSdkBase.AdInfo info) => Post(() =>
+        {
+            MaxEvent(f.name + " shown", info);
+            SetState(f, "showing" + (string.IsNullOrEmpty(info?.NetworkName) ? "" : " · " + info.NetworkName), Blue);
+        });
+        void MaxShowFailed(AdFormat f, MaxSdkBase.ErrorInfo err) => Post(() =>
+        {
+            MaxFail(f.name + " show failed", err);
+            Failed(f, $"show failed: {err?.Code} {err?.Message}");
+        });
+        void MaxClosed(AdFormat f, MaxSdkBase.AdInfo info) => Post(() =>
+        {
+            MaxEvent(f.name + " closed", info);
+            Loading(f, "closed · waiting for the next load");
+        });
+
+        // ---------------------------------------------------------------- ad status per format, for the whole session
+
+        const string Green = "#7d7", Red = "#f77", Amber = "#fb5", Blue = "#8bf", Grey = "#aaa";
+        const float LoadTimeout = 30f; // no answer after this long = failed or no fill (AdMob has no failure callback the panel can hear)
+
+        class AdFormat
+        {
+            public string network, name, state = "not requested yet", color = Grey;
+            public bool everLoaded, everRequested, inGame;
+            public int loads, fails;
+            public float loadingSince = -1;
+            public string Key => network + " " + name;
+        }
+
+        static AdFormat Fmt(string network, string name, bool inGame) => new AdFormat { network = network, name = name, inGame = inGame };
+        readonly AdFormat MaxInter = Fmt("MAX", "Interstitial", true), MaxReward = Fmt("MAX", "Rewarded", true),
+            MaxBanner = Fmt("MAX", "Banner", true), MaxMrec = Fmt("MAX", "MREC", true),
+            AdMobInter = Fmt("AdMob", "Interstitial", false), AdMobReward = Fmt("AdMob", "Rewarded", false),
+            AdMobBanner = Fmt("AdMob", "Banner", false), AdMobAppOpen = Fmt("AdMob", "App Open", false);
+        IEnumerable<AdFormat> Formats => new[] { MaxInter, MaxReward, MaxBanner, MaxMrec, AdMobInter, AdMobReward, AdMobBanner, AdMobAppOpen };
+
+        void SetState(AdFormat f, string text, string color)
+        {
+            if (f.state == text && f.color == color) return;
+            f.state = text;
+            f.color = color;
+            Log("AdStatus", color == Red ? "FAIL" : color == Green ? "OK" : "INFO", $"{f.Key}: {text}");
+        }
+
+        void Loading(AdFormat f, string why = "loading…")
+        {
+            f.everRequested = true;
+            f.loadingSince = Time.unscaledTime;
+            SetState(f, why, Blue);
+        }
+
+        void Loaded(AdFormat f, string network = null)
+        {
+            f.everLoaded = f.everRequested = true;
+            f.loads++;
+            f.loadingSince = -1;
+            SetState(f, "loaded" + (string.IsNullOrEmpty(network) ? "" : " · " + network), Green);
+        }
+
+        void Failed(AdFormat f, string why)
+        {
+            f.everRequested = true;
+            f.fails++;
+            f.loadingSince = -1;
+            SetState(f, why, Red);
+        }
+
+        /// <summary>The formats a panel row calls, from its name ("MAX Rewarded", "AdMob App Open"; a waterfall row = both networks).</summary>
+        IEnumerable<AdFormat> RowFormats(Action a)
+        {
+            var n = (a.name ?? "").ToLowerInvariant();
+            bool admob = n.Contains("admob"), max = n.Contains("max") || n.Contains("applovin");
+            string kind = n.Contains("mrec") ? "MREC" : n.Contains("banner") ? "Banner" : n.Contains("open") ? "App Open"
+                : n.Contains("reward") ? "Rewarded" : n.Contains("inter") ? "Interstitial" : null;
+            if (kind == null) return Enumerable.Empty<AdFormat>();
+            return Formats.Where(f => f.name == kind && (admob == max || (admob ? f.network == "AdMob" : f.network == "MAX")));
+        }
+
+        // AdMob: the game's own ad objects (InterstitialAd, RewardedAd, BannerView, AppOpenAd fields in its scripts),
+        // read by reflection. A new ad object = loaded (the game keeps it from its load callback), a new BannerView = loading
+        // (its own load events are listened to), the field cleared = a new request started, and the game's *RetryPending
+        // flag going true = the load failed.
+        class AdMobField
+        {
+            public FieldInfo field;
+            public AdFormat format;
+            public object owner, last;
+            public float nextOwnerLookup;
+            public List<FieldInfo> retryFlags = new List<FieldInfo>();
+            public bool lastRetry;
+        }
+        List<AdMobField> admobFields;
+        float nextAdMobPoll;
+
+        void FindAdMobFields()
+        {
+            admobFields = new List<AdMobField>();
+            var kinds = new Dictionary<Type, AdFormat>
+            {
+                { typeof(InterstitialAd), AdMobInter }, { typeof(RewardedAd), AdMobReward },
+                { typeof(BannerView), AdMobBanner }, { typeof(AppOpenAd), AdMobAppOpen }
+            };
+            string[] skip = { "System", "mscorlib", "netstandard", "Mono.", "Unity", "GoogleMobileAds", "MaxSdk", "Firebase", "Google." };
+            foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                var asmName = asm.GetName().Name;
+                if (skip.Any(s => asmName.StartsWith(s, StringComparison.Ordinal))) continue;
+                Type[] all;
+                try { all = asm.GetTypes(); }
+                catch (ReflectionTypeLoadException e) { all = e.Types.Where(x => x != null).ToArray(); }
+                foreach (var t in all)
+                {
+                    if (t == GetType()) continue;
+                    FieldInfo[] fields;
+                    try { fields = t.GetFields(All | BindingFlags.DeclaredOnly); } catch { continue; }
+                    foreach (var fi in fields)
+                    {
+                        if (!kinds.TryGetValue(fi.FieldType, out var format)) continue;
+                        format.inGame = true;
+                        // The game's failure flag for this format, e.g. interRetryPending / rewardRetryPending / bannerRetryPending.
+                        string word = format == AdMobInter ? "inter" : format == AdMobReward ? "reward" : format == AdMobBanner ? "banner" : "open";
+                        var flags = fields.Where(x => x.FieldType == typeof(bool) && x.Name.IndexOf("retry", StringComparison.OrdinalIgnoreCase) >= 0
+                                                      && x.Name.IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0).ToList();
+                        admobFields.Add(new AdMobField { field = fi, format = format, retryFlags = flags });
+                    }
+                }
+            }
+            Add($"AdMob: watching {admobFields.Count} ad field(s): " + string.Join(", ", admobFields.Select(x => x.field.DeclaringType.Name + "." + x.field.Name)));
+        }
+
+        void PollAdMob()
+        {
+            if (admobFields == null) FindAdMobFields();
+            foreach (var h in admobFields)
+            {
+                object value;
+                try
+                {
+                    if (!h.field.IsStatic)
+                    {
+                        if (h.owner is UnityEngine.Object o ? o == null : h.owner == null)
+                        {
+                            if (Time.unscaledTime < h.nextOwnerLookup) continue;
+                            h.nextOwnerLookup = Time.unscaledTime + 2f;
+                            h.owner = FindInstance(h.field.DeclaringType);
+                            if (h.owner == null) continue;
+                        }
+                    }
+                    var owner = h.field.IsStatic ? null : h.owner;
+                    value = h.field.GetValue(owner);
+
+                    bool retry = h.retryFlags.Any(r => r.GetValue(r.IsStatic ? null : h.owner) is bool b && b);
+                    if (retry && !h.lastRetry) Failed(h.format, "load failed (the game will retry)");
+                    h.lastRetry = retry;
+                }
+                catch { continue; }
+
+                if (ReferenceEquals(value, h.last)) continue;
+                var previous = h.last;
+                h.last = value;
+                if (value == null)
+                {
+                    if (previous != null) Loading(h.format, "old ad cleared · loading a new one…");
+                    continue;
+                }
+                WatchAdMobAd(h.format, value);
+            }
+        }
+
+        // A new AdMob ad object from the game: listen to its events (they may come off the main thread).
+        void WatchAdMobAd(AdFormat f, object ad)
+        {
+            switch (ad)
+            {
+                case BannerView banner:
+                    Loading(f);
+                    banner.OnBannerAdLoaded += () => Post(() => Loaded(f));
+                    banner.OnBannerAdLoadFailed += e => Post(() => Failed(f, $"load failed: {e?.GetCode()} {e?.GetMessage()}"));
+                    break;
+                case InterstitialAd inter:
+                    Loaded(f);
+                    inter.OnAdFullScreenContentOpened += () => Post(() => SetState(f, "showing", Blue));
+                    inter.OnAdFullScreenContentClosed += () => Post(() => Loading(f, "closed · waiting for the next load"));
+                    inter.OnAdFullScreenContentFailed += e => Post(() => Failed(f, $"show failed: {e?.GetCode()} {e?.GetMessage()}"));
+                    break;
+                case RewardedAd rewarded:
+                    Loaded(f);
+                    rewarded.OnAdFullScreenContentOpened += () => Post(() => SetState(f, "showing", Blue));
+                    rewarded.OnAdFullScreenContentClosed += () => Post(() => Loading(f, "closed · waiting for the next load"));
+                    rewarded.OnAdFullScreenContentFailed += e => Post(() => Failed(f, $"show failed: {e?.GetCode()} {e?.GetMessage()}"));
+                    break;
+                case AppOpenAd appOpen:
+                    Loaded(f);
+                    appOpen.OnAdFullScreenContentOpened += () => Post(() => SetState(f, "showing", Blue));
+                    appOpen.OnAdFullScreenContentClosed += () => Post(() => Loading(f, "closed · waiting for the next load"));
+                    appOpen.OnAdFullScreenContentFailed += e => Post(() => Failed(f, $"show failed: {e?.GetCode()} {e?.GetMessage()}"));
+                    break;
+            }
+        }
+
+        void CheckTimeouts()
+        {
+            foreach (var f in Formats)
+                if (f.loadingSince >= 0 && Time.unscaledTime - f.loadingSince > LoadTimeout)
+                {
+                    f.loadingSince = -1;
+                    SetState(f, $"no ad after {LoadTimeout:0} s: failed or no fill", Amber);
+                }
+        }
+
+        // ---------------------------------------------------------------- MAX adapters, Auto Check All Ads
+
+        void LoadAdapters()
+        {
+            try
+            {
+                var list = MaxSdk.GetAvailableMediatedNetworks() ?? new List<MaxSdkBase.MediatedNetworkInfo>();
+                adapterHeader = $"AppLovin MAX SDK {MaxSdk.Version} · {list.Count} adapter{(list.Count == 1 ? "" : "s")} in this build"
+                                + (MaxSdk.IsInitialized() ? "" : " (MAX not started yet: network SDK versions may be empty)");
+                adapterLines = list.OrderBy(n => n.Name, StringComparer.OrdinalIgnoreCase)
+                    .Select(n => $"<b>{n.Name}</b>   adapter {Or(n.AdapterVersion)} · SDK {Or(n.SdkVersion)}").ToList();
+                Log("MaxAdapters", "INFO", $"MAX {MaxSdk.Version}, {list.Count}: " + string.Join(", ", list.Select(n => $"{n.Name} {n.AdapterVersion}")));
+            }
+            catch (Exception e)
+            {
+                adapterHeader = "Couldn't read the adapters: " + e.GetType().Name + " " + e.Message;
+                adapterLines = new List<string>();
+            }
+        }
+
+        static string Or(string s) => string.IsNullOrEmpty(s) ? "–" : s;
+
+        void AutoCheckAllAds()
+        {
+            var expected = Formats.Where(f => f.inGame).ToList();
+            var never = expected.Where(f => !f.everLoaded).ToList();
+            var notInGame = Formats.Where(f => !f.inGame).Select(f => f.Key).ToList();
+            var minutes = TimeSpan.FromSeconds(Time.realtimeSinceStartup);
+            checkFailed = never.Count > 0;
+            checkResult = never.Count == 0
+                ? $"All {expected.Count} ad formats loaded at least once this session ({minutes:mm\\:ss})."
+                : $"Not loaded even once this session ({minutes:mm\\:ss}):\n" + string.Join("\n", never.Select(f =>
+                    $"• {f.Key}: " + (!f.everRequested ? "never requested" : $"requested, {f.fails} failure{(f.fails == 1 ? "" : "s")} · now: {f.state}")));
+            if (notInGame.Count > 0) checkResult += "\nNot checked (no such ad object in the game's scripts): " + string.Join(", ", notInGame);
+            showCheck = true;
+            Log("AutoCheckAllAds", checkFailed ? "FAIL" : "OK",
+                never.Count == 0 ? $"all {expected.Count} formats loaded" : "never loaded: " + string.Join(", ", never.Select(f => f.Key)));
+        }
 
         // ---------------------------------------------------------------- shake
 
@@ -156,6 +424,18 @@ namespace GenZ.DeepTest
             // Drag to scroll (IMGUI scroll views don't follow a finger).
             if (open && Input.touchCount == 1 && Input.GetTouch(0).phase == TouchPhase.Moved)
                 scroll.y += Input.GetTouch(0).deltaPosition.y / Scale;
+
+            // Ad status runs the whole session, also while the panel is closed.
+            System.Action[] queued;
+            lock (posted) { queued = posted.ToArray(); posted.Clear(); }
+            foreach (var q in queued)
+                try { q(); } catch (Exception e) { Add("status: " + e.GetType().Name); }
+            if (Time.unscaledTime >= nextAdMobPoll)
+            {
+                nextAdMobPoll = Time.unscaledTime + 0.5f;
+                PollAdMob();
+                CheckTimeouts();
+            }
         }
 
         void Toggle(Vector3 a)
@@ -209,8 +489,29 @@ namespace GenZ.DeepTest
             return typeof(UnityEngine.Object).IsAssignableFrom(type) ? UnityEngine.Object.FindObjectOfType(type, true) : null;
         }
 
-        /// <summary>Splits "Class.member" and finds the class and the object to call it on (null for a static member).</summary>
+        /// <summary>Alternatives "A.x|B.x" (games keep a member in different classes): the trimmed, non-empty parts.</summary>
+        static IEnumerable<string> Alternatives(string spec) => (spec ?? "").Split('|').Select(x => x.Trim()).Where(x => x.Length > 0);
+
+        /// <summary>Splits "Class.member" and finds the class and the object to call it on (null for a static member).
+        /// With alternatives "A.x|B.x", the first one the game has.</summary>
         bool Resolve(string spec, out Type type, out object target, out string member, out string error)
+        {
+            type = null; target = null; member = null; error = null;
+            if (spec.IndexOf('|') >= 0)
+            {
+                var errors = new List<string>();
+                foreach (var alt in Alternatives(spec))
+                {
+                    if (ResolveOne(alt, out type, out target, out member, out error)) return true;
+                    errors.Add(error);
+                }
+                error = string.Join(" / ", errors);
+                return false;
+            }
+            return ResolveOne(spec, out type, out target, out member, out error);
+        }
+
+        bool ResolveOne(string spec, out Type type, out object target, out string member, out string error)
         {
             type = null; target = null; member = null; error = null;
             int dot = spec.LastIndexOf('.');
@@ -250,17 +551,30 @@ namespace GenZ.DeepTest
             return p?.GetValue(p.GetMethod.IsStatic ? null : target);
         }
 
-        /// <summary>Sets "Class.field=value" and returns a way to put the old value back.</summary>
+        /// <summary>Sets "Class.field=value" and returns a way to put the old value back. "A.x|B.x=value" sets every
+        /// alternative the game has (fails only when it has none).</summary>
         System.Action Set(string assignment)
         {
             var parts = assignment.Split(new[] { '=' }, 2);
-            if (parts.Length != 2 || !Resolve(parts[0].Trim(), out var type, out var target, out var name, out var error))
-                throw new GameCallException("can't set " + assignment);
+            if (parts.Length != 2) throw new GameCallException("can't set " + assignment + " (no '=')");
+            var restores = new List<System.Action>();
+            var errors = new List<string>();
+            foreach (var alt in Alternatives(parts[0]))
+            {
+                if (!ResolveOne(alt, out var type, out var target, out var name, out var error)) { errors.Add(error); continue; }
+                restores.Add(SetOne(type, target, name, parts[1]));
+            }
+            if (restores.Count == 0) throw new GameCallException($"can't set {assignment}: {string.Join(" / ", errors)}");
+            return () => { foreach (var r in restores) r(); };
+        }
+
+        static System.Action SetOne(Type type, object target, string name, string rawValue)
+        {
             var f = type.GetField(name, All);
             var p = f == null ? type.GetProperty(name, All) : null;
             var fieldType = f?.FieldType ?? p?.PropertyType;
             if (fieldType == null) throw new GameCallException($"{type.Name}.{name} isn't a field");
-            var raw = parts[1].Trim();
+            var raw = rawValue.Trim();
             object value = fieldType.IsEnum ? Enum.Parse(fieldType, raw, true) : Convert.ChangeType(raw, fieldType, CultureInfo.InvariantCulture);
             object owner = f != null ? (f.IsStatic ? null : target) : (p.GetMethod.IsStatic ? null : target);
             object old = f != null ? f.GetValue(owner) : p.GetValue(owner);
@@ -295,7 +609,7 @@ namespace GenZ.DeepTest
             try
             {
                 var result = body();
-                if (result != null) Note(a, result, result.StartsWith("not ready"));
+                if (result != null) Note(a, result, result.StartsWith("not ready") || result.Contains(" · not loaded: "));
             }
             catch (GameCallException e) { Note(a, $"{what}: {e.Message}", true); }
             catch (Exception e) { Note(a, $"{what}: the game's code threw {e.GetType().Name}: {e.Message}", true); } // a bug in the ad script
@@ -303,6 +617,7 @@ namespace GenZ.DeepTest
 
         void DoLoad(Action a) => Run(a, "Load", () =>
         {
+            foreach (var f in RowFormats(a)) Loading(f, "loading… (Load pressed)");
             Call(a.load, a);
             return $"called {a.load}()";
         });
@@ -329,8 +644,14 @@ namespace GenZ.DeepTest
             {
                 foreach (var r in restore) r(); // the game's own values back, right after its show method ran
             }
-            if (string.IsNullOrEmpty(a.hide)) open = false; // rows without Hide are full-screen ads: get the panel out of the way
-            return $"called {a.show}()";
+            // The game's show methods return quietly when no ad is loaded (App Open only schedules a new load): say so.
+            var rowFormats = RowFormats(a).Where(f => f.inGame).ToList();
+            var notLoaded = rowFormats.Where(f => f.color != Green).ToList();
+            if (notLoaded.Count < rowFormats.Count) notLoaded.Clear(); // a waterfall row (both networks) shows whichever is loaded
+            if (string.IsNullOrEmpty(a.hide) && (notLoaded.Count == 0 || rowFormats.Count == 0))
+                open = false; // rows without Hide are full-screen ads: get the panel out of the way (unless nothing can show)
+            return $"called {a.show}()" + (notLoaded.Count == 0 ? ""
+                : " · not loaded: " + string.Join(", ", notLoaded.Select(f => $"{f.Key} ({f.state})")) + ". Press Load and wait for \"loaded\"");
         });
 
         void DoHide(Action a) => Run(a, "Hide", () =>
@@ -418,8 +739,41 @@ namespace GenZ.DeepTest
                     open = false;
                 }
             }
+            using (new GUILayout.HorizontalScope())
+            {
+                if (GUILayout.Button(showAdapters ? "Hide MAX Adapters" : "MAX Adapters", button))
+                {
+                    showAdapters = !showAdapters;
+                    if (showAdapters) LoadAdapters();
+                }
+                if (GUILayout.Button("Auto Check All Ads", button)) AutoCheckAllAds();
+            }
 
             scroll = GUILayout.BeginScrollView(scroll);
+            if (showCheck)
+                using (new GUILayout.VerticalScope(box))
+                {
+                    using (new GUILayout.HorizontalScope())
+                    {
+                        GUILayout.Label("<b>Auto Check All Ads</b>", label);
+                        if (GUILayout.Button("✕", button, GUILayout.Width(40))) showCheck = false;
+                    }
+                    GUILayout.Label($"<color={(checkFailed ? Red : Green)}>{checkResult}</color>", label);
+                }
+            if (showAdapters && adapterLines != null)
+                using (new GUILayout.VerticalScope(box))
+                {
+                    GUILayout.Label("<b>MAX mediation adapters</b>\n" + adapterHeader, label);
+                    foreach (var l in adapterLines) GUILayout.Label(l, small);
+                }
+
+            // Every format's state this session (the game's own loads included).
+            using (new GUILayout.VerticalScope(box))
+            {
+                GUILayout.Label("<b>Ad status (this session)</b>", label);
+                foreach (var f in Formats) GUILayout.Label(StatusLine(f), small);
+            }
+
             if (settings.actions.Count == 0)
                 GUILayout.Label("No rows. Apply Test Environment again in the Editor (GenZ-DeepTestSuit) and rebuild.", label);
             foreach (var a in settings.actions) DrawRow(a);
@@ -431,6 +785,10 @@ namespace GenZ.DeepTest
             GUILayout.EndArea();
         }
 
+        static string StatusLine(AdFormat f) =>
+            $"<color={f.color}>●</color> <b>{f.Key}</b>: <color={f.color}>{(f.inGame ? f.state : "not in the game's scripts")}</color>"
+            + (f.loads + f.fails > 0 ? $"   <color={Grey}>{f.loads} loaded · {f.fails} failed</color>" : "");
+
         void DrawRow(Action a)
         {
             using (new GUILayout.VerticalScope(box))
@@ -438,6 +796,7 @@ namespace GenZ.DeepTest
                 failed.TryGetValue(a, out var bad);
                 var text = state[a];
                 GUILayout.Label($"<b>{a.name}</b>" + (text.Length == 0 ? "" : $"\n<color={(bad ? "#f77" : "#7d7")}>{text}</color>"), label);
+                foreach (var f in RowFormats(a)) GUILayout.Label(StatusLine(f), small);
                 using (new GUILayout.HorizontalScope())
                 {
                     if (!string.IsNullOrEmpty(a.load) && GUILayout.Button("Load", button)) DoLoad(a);

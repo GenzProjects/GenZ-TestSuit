@@ -378,7 +378,7 @@ namespace GenZ.TestSuit
         {
             if (config == null) LoadConfig();
             tab = 0;
-            editorReport = GenZEditorTestSuit.Run(config, GamePackage);
+            editorReport = GenZEditorTestSuit.Run(config, GamePackage, IsThisProject);
             restored = false;
             sdkScenePath = GenZEditorTestSuit.LastScenePath;
             adsObjectPath = GenZEditorTestSuit.LastAdsObjectPath;
@@ -916,7 +916,6 @@ namespace GenZ.TestSuit
         [SerializeField] bool freshInstall, showApkSettings = true;
         [SerializeField] List<AdbDevice> devices;
         [SerializeField] string selectedSerial;
-        [SerializeField] string gamePackage; // empty = this project (Player Settings)
         [SerializeField] List<string> sheetPackages = new List<string>(), sheetNames = new List<string>();
         [SerializeField] string sheetError;
         [SerializeField] bool recording;
@@ -931,8 +930,24 @@ namespace GenZ.TestSuit
         const string SheetLoadedKey = "GenZ.TestSuit.ApkSheetLoaded";
         static readonly string[] GameNameColumns = { "Game Name", "Game", "App Name", "Name" };
 
+        // The picked game is kept per project and per platform (EditorPrefs), so it survives closing the window,
+        // script reloads and Unity restarts, and an iOS pick doesn't leak into the Android target. Empty = Player Settings.
+        static string GamePrefKey => "GenZ.TestSuit.Game." + PlayerSettings.productGUID + (GenZTestSuitConfig.IosTarget ? ".iOS" : ".Android");
+        string gamePackage
+        {
+            get => EditorPrefs.GetString(GamePrefKey, "");
+            set => EditorPrefs.SetString(GamePrefKey, value ?? "");
+        }
+        // A picked game marked "This project": it's treated as this project's own row (no "other game" warning,
+        // its version is the Player Settings version), even if its package differs from Player Settings.
+        bool gameForced
+        {
+            get => EditorPrefs.GetBool(GamePrefKey + ".ThisProject", true);
+            set => EditorPrefs.SetBool(GamePrefKey + ".ThisProject", value);
+        }
         string GamePackage => string.IsNullOrEmpty(gamePackage) ? GenZApkTestSuit.ProjectPackage : gamePackage;
-        bool IsThisProject => GamePackage == GenZApkTestSuit.ProjectPackage;
+        bool IsPlayerSettingsPackage => GamePackage == GenZApkTestSuit.ProjectPackage;
+        bool IsThisProject => IsPlayerSettingsPackage || gameForced;
         string GameName { get { int i = sheetPackages.IndexOf(GamePackage); return i >= 0 ? sheetNames[i] : ""; } }
         AdbDevice SelectedDevice => devices?.Find(d => d.serial == selectedSerial);
 
@@ -1002,24 +1017,33 @@ namespace GenZ.TestSuit
                     if (configSO.ApplyModifiedProperties()) { EditorUtility.SetDirty(config); AssetDatabase.SaveAssets(); }
                 }
 
-                string project = GenZApkTestSuit.ProjectPackage;
+                string project = GenZApkTestSuit.ProjectPackage; // the active build target's package (iOS bundle ID on iOS)
+                string picked = GamePackage;
                 var packages = new List<string> { project };
-                var labels = new List<string> { GameLabel(project, "This project") };
+                var labels = new List<string> { GameLabel(project, "Player Settings") };
                 foreach (var (pkg, i) in sheetPackages.Select((p, i) => (p, i)))
                 {
-                    if (pkg == project) { labels[0] = GameLabel(pkg, "This project · " + sheetNames[i]); continue; }
+                    if (pkg == project) { labels[0] = GameLabel(pkg, "Player Settings · " + sheetNames[i]); continue; }
                     packages.Add(pkg);
                     labels.Add(GameLabel(pkg, sheetNames[i]));
                 }
+                // A pick that isn't in the loaded list (sheet not loaded yet, or reloaded) stays shown, rather than the list falling back to entry 0.
+                if (!packages.Contains(picked)) { packages.Add(picked); labels.Add(GameLabel(picked, "picked")); }
+                int current = packages.IndexOf(picked);
+                if (IsThisProject && current > 0) labels[current] = "This project · " + labels[current];
 
                 using (new EditorGUILayout.HorizontalScope())
                 {
                     // Searchable list (like Add Component): type part of a game name or package.
-                    int current = Mathf.Max(0, packages.IndexOf(GamePackage));
                     var rect = EditorGUILayout.GetControlRect();
-                    rect = EditorGUI.PrefixLabel(rect, new GUIContent("Game", "The game to test, from the sheet's Package Name columns. Type to search."));
+                    rect = EditorGUI.PrefixLabel(rect, new GUIContent("Game", "The game to test, from the sheet's Package Name columns. Type to search. "
+                        + "The pick is kept for this project and platform."));
                     if (EditorGUI.DropdownButton(rect, new GUIContent(labels[current]), FocusType.Keyboard))
-                        new GameDropdown(packages, labels, pkg => { SelectGame(pkg == GenZApkTestSuit.ProjectPackage ? "" : pkg); Repaint(); }).Show(rect);
+                        new GameDropdown(packages, labels, pkg => { SelectGame(pkg); Repaint(); }).Show(rect);
+                    if (!IsPlayerSettingsPackage)
+                        gameForced = GUILayout.Toggle(gameForced, new GUIContent("This project",
+                            $"On: {picked} is this project's game (its sheet row and the Player Settings version are used, no \"another game\" warning). "
+                            + $"Off: it's another game than this project ({project})."), GUILayout.Width(95));
                     if (GUILayout.Button(new GUIContent("Load Games", "Download the sheet again"), GUILayout.Width(90)))
                         EditorApplication.delayCall += LoadSheetGames;
                 }
@@ -1028,8 +1052,9 @@ namespace GenZ.TestSuit
                     : sheetPackages.Count == 0 ? "Sheet not loaded yet."
                     : $"{sheetPackages.Count} games in the sheet.";
                 string version = !apkTab
-                    ? (IsThisProject ? $"This project's IDs are compared with its own sheet row ({GenZApkTestSuit.ProjectPackage}, from Player Settings)."
-                                     : $"This project's IDs are compared with {GamePackage}'s sheet row, but Player Settings say {GenZApkTestSuit.ProjectPackage}: the build would ship with that package.")
+                    ? (IsPlayerSettingsPackage ? $"This project's IDs are compared with its own sheet row ({project}, from Player Settings)."
+                       : IsThisProject ? $"This project's IDs are compared with {picked}'s sheet row (picked as this project; Player Settings say {project})."
+                       : $"This project's IDs are compared with {picked}'s sheet row, but Player Settings say {project}: the build would ship with that package.")
                     : IsThisProject
                     ? $"This project: version {PlayerSettings.bundleVersion} ({PlayerSettings.Android.bundleVersionCode}) from Player Settings is expected."
                     : "Another game than this project: its version is shown, not compared.";
@@ -1052,15 +1077,28 @@ namespace GenZ.TestSuit
                 minimumSize = new Vector2(420, 360);
             }
 
+            // Items map to packages by reference, not by AdvancedDropdownItem.id (which the dropdown may reassign).
+            readonly Dictionary<UnityEditor.IMGUI.Controls.AdvancedDropdownItem, string> itemPackages =
+                new Dictionary<UnityEditor.IMGUI.Controls.AdvancedDropdownItem, string>();
+
             protected override UnityEditor.IMGUI.Controls.AdvancedDropdownItem BuildRoot()
             {
+                itemPackages.Clear();
                 var root = new UnityEditor.IMGUI.Controls.AdvancedDropdownItem($"Games ({labels.Count})");
                 for (int i = 0; i < labels.Count; i++)
-                    root.AddChild(new UnityEditor.IMGUI.Controls.AdvancedDropdownItem(labels[i]) { id = i });
+                {
+                    var item = new UnityEditor.IMGUI.Controls.AdvancedDropdownItem(labels[i]) { id = i };
+                    itemPackages[item] = packages[i];
+                    root.AddChild(item);
+                }
                 return root;
             }
 
-            protected override void ItemSelected(UnityEditor.IMGUI.Controls.AdvancedDropdownItem item) => onPick(packages[item.id]);
+            protected override void ItemSelected(UnityEditor.IMGUI.Controls.AdvancedDropdownItem item)
+            {
+                if (itemPackages.TryGetValue(item, out var pkg)) onPick(pkg);
+                else if (item.id >= 0 && item.id < packages.Count) onPick(packages[item.id]);
+            }
         }
 
         const string ApkFieldName = "GenZ.ApkPath";
@@ -1079,7 +1117,9 @@ namespace GenZ.TestSuit
 
         void SelectGame(string pkg)
         {
+            bool changed = pkg != GamePackage;
             gamePackage = pkg == GenZApkTestSuit.ProjectPackage ? "" : pkg;
+            if (changed) gameForced = true; // a game you pick is this project's game until you untick "This project"
             nextDeviceRefresh = 0; // re-read which phones have it installed
         }
 
@@ -1230,7 +1270,7 @@ namespace GenZ.TestSuit
 
             var sheet = GenZApkTestSuit.LoadSheet(config, out _); // fresh values for this game (Taichi count)
             recTaichi = GenZApkTestSuit.SheetTaichi(sheet, config, GamePackage);
-            var expected = GenZApkTestSuit.Expected(GamePackage, GameName, recTaichi);
+            var expected = GenZApkTestSuit.Expected(GamePackage, GameName, recTaichi, IsThisProject);
             GenZApkTestSuit.ExpectedSigning(expected, sheet, config); // the keystore the APK must be signed with
 
             apkBuild = new TestReport(GenZApkTestSuit.SuiteName, apk: true);

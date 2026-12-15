@@ -2,6 +2,17 @@
 
 The detailed history is in §10 of [Documentation~/GenZ-TestSuit.md](Documentation~/GenZ-TestSuit.md).
 
+## [1.0.2] - Unreleased
+- **Deep test: AdMob App Open Show never showed the ad.** The row set `AdMob.isPausedDuetoAd=false` for the call, but GenZ Ads v1.33+ keeps that flag on `AdsManager`, so the panel couldn't set it and the Show failed before calling the game. Row names may now list alternatives (`A.x|B.x`): the App Open row and the watch list use `AdsManager.isPausedDuetoAd|AdMob.isPausedDuetoAd`, setting every one the game has. Config v14 resets the deep test rows to the new defaults. A Show on a format that isn't loaded now says so in red instead of a green "called".
+- **Deep test phone panel:** an **Ad status** list for all 8 formats (MAX Interstitial/Rewarded/Banner/MREC, AdMob Interstitial/Rewarded/Banner/App Open) for the whole session: not requested, loading, loaded (network), showing, failed (code + message), or no ad after 30 s. Each row shows its formats' status. AdMob is read from the game's own ad fields by reflection (no ad script change). New buttons **MAX Adapters** (every adapter in the build with adapter and SDK versions) and **Auto Check All Ads** (the formats not loaded even once this session).
+- **Panel updates:** Apply Test Environment replaces the project's panel whenever it differs from the package's (whole file), not only when the release line changes.
+- **iOS: "This project" is the iOS bundle ID.** `GenZApkTestSuit.ProjectPackage` follows the active build target (`GenZTestSuitConfig.PackageName`). Before, it was always the Android package, so on iOS the Editor run looked up the Android package in the iOS sheet tabs and Auto Apply IDs found no row.
+- **Game list keeps your pick:** saved per project and platform (EditorPrefs), shown even when it isn't in the loaded sheet, and items map to packages by reference. A picked game is **This project** by default (toggle next to the list): its sheet row is used without the "another game" warning, and the APK tab expects the Player Settings version.
+- **SKAdNetwork files:** fail only for made-up sample IDs (`123456.skadnetwork`, DSP1, MMP1), named in the message; a file in the `IOS IDFA Support` sample folder with real IDs is a warning.
+- **Targets GenZ Ads v1.4.1** (`GenZTestSuitInfo.AdsScriptsVersion`): the release in development as v1.33 was named v1.4, then v1.4.1 (2026-12-15), so its scripts start with `// GenzMonetization-v1.4.1`. Scripts still saying v1.33 or v1.4 warn "older than v1.4.1" but keep every v1.33 check strict.
+- **Ad scripts versions compare as decimals:** 1.32 < 1.33 < 1.4 (= 1.40) < 1.4.1 < 1.41 < 1.5. Before, parts compared as integers, so v1.4 was read as older than v1.33 and a v1.4 game got the v1.33 checks only as info.
+- **Messages say v1.4.1:** every report message, check name (e.g. "Required scripts (v1.4.1)") and config tooltip that said GenZ Ads v1.33 now says v1.4.1.
+
 ## [1.0.1] - GenZ-TestSuit-v1.0.1 (2026-11-20; updated 2026-11-24)
 - Targets **GenZ Ads v1.33** (`AdsScripts-GenzAds`).
 - **v1.33 scene layout:** an Ads-object script that isn't on the Ads object (v1.33 puts FirebaseManager + RemoteConfigManager and unityInApp on their own objects) is looked for in the SDK scenes, inactive objects included: found there = pass for v1.33 (fields and IDs still checked, Auto Apply still works), warning for v1.32. "Object is active" passes for an inactive object ConsentManager starts (its Analytical / Monetization Objects), e.g. UmpManager.

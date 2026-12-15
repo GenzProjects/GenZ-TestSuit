@@ -289,14 +289,14 @@ namespace GenZ.TestSuit
             CheckStability(report, log, apk, final);
         }
 
-        const string NeedsV133 = "Needs the [GenZ] log lines of GenZ Ads v1.33 (GenZLog); this build has none, so it's read as a v1.32 build";
+        const string NeedsV133 = "Needs the [GenZ] log lines of GenZ Ads v1.4.1 (GenZLog); this build has none, so it's read as a v1.32 build";
 
         static void ReportLegacyBuild(TestReport report)
         {
             report.Section("SDK initialization", TestStage.SdkInit).Add("GenZ Ads package", CheckStatus.Warn, "v1.32 build (no [GenZ] lines)",
                 "The game ran but wrote no [GenZ] lines, so it's checked as a GenZ Ads v1.32 build: SDK starts, server answers, impressions and revenue "
                 + "reports can't be read and are skipped; Firebase, GameAnalytics, Taichi events and crashes are still checked. "
-                + "If this game uses v1.33, GenZLog isn't working: check GenZLog.cs and its calls are in AdsScripts-GenzAds.");
+                + "If this game uses v1.4.1, GenZLog isn't working: check GenZLog.cs and its calls are in AdsScripts-GenzAds.");
         }
 
         /// <summary>A build made in GenZ-DeepTestSuit's Test Environment writes "[GenZ] DeepTest|build|…" when it starts.</summary>

@@ -95,7 +95,7 @@ namespace GenZ.TestSuit
                 GenZDeepTestSuit.RuntimeJson + ": which game ad methods each panel button calls, and the switches", null);
             if (!GenZDeepTestSuit.PanelCurrent)
                 EditorGUILayout.HelpBox(GenZDeepTestSuit.PanelInstalled
-                    ? $"{GenZDeepTestSuit.PanelScript} is from another release of the suite. Apply Test Environment updates it from the package."
+                    ? $"{GenZDeepTestSuit.PanelScript} differs from the package's panel (another release, or edited by hand). Apply Test Environment replaces it with the package's."
                     : $"{GenZDeepTestSuit.PanelScript} isn't in the project yet. Apply Test Environment copies it from the package.", MessageType.Info);
 
             foreach (var i in deepItems)
