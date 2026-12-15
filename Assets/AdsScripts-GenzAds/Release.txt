@@ -11,6 +11,7 @@ Changes:
 - FirebaseManager: OnRemoteDataFetch / isFetchCompleted report when the Remote Config fetch ends (true from RemoteConfigManager.LoadValues; false on failure, cancel or Firebase unavailable; a pending fetch isn't reported). The 4 s delay before Firebase starts is removed.
 - InAppReviewManager: compiles for iOS (Play Review code inside #if UNITY_ANDROID; iOS uses UnityEngine.iOS.Device.RequestStoreReview).
 - Editor/HelixSKAdNetwork.cs (new, iOS builds only): adds Helix's (Voodoo ADN) SKAdNetwork ID tskbem2b5g.skadnetwork to Info.plist's SKAdNetworkItems after every iOS build, without duplicates. Helix is a MAX custom network, so AppLovin's build step doesn't add it. No Xcode edit needed.
+- iOS audio after ads: AudioSourceStatePreserver is now two static calls. Snapshot() runs just before every full-screen ad shows (MAX interstitial/rewarded in AdsManager, AdMob interstitial/rewarded, App Open) and saves which AudioSources are playing; ResetAudio() runs when the ad closes or fails to show, calls AudioSettings.Reset(AudioSettings.GetConfiguration()) and plays those sources again from their saved position (once more on the next frame for any still silent; never calls Stop()). AdsManager no longer resets audio on load, load-failed, reward-received or rewarded-dismissed events. The script creates its own hidden DontDestroyOnLoad object at startup, so no scene setup is needed; it does nothing outside iOS. Rule: Snapshot() before every full-screen ad, ResetAudio() on close / failed to show, never on ad load events.
 
 GenZ Ads v1.32
 

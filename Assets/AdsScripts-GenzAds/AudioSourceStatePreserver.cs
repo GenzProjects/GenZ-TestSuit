@@ -1,84 +1,126 @@
 // GenzMonetization-v1.4
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
-// Keeps every AudioSource in the loaded scenes playing correctly after an ad
-// (or any audio device reset) by restoring the state they had when the app paused.
-// iOS only: on other platforms the component compiles but does nothing, so scenes
-// and prefabs that use it never show a missing script.
+// iOS: brings game audio back after a full-screen ad. Call Snapshot() just before an ad
+// shows and ResetAudio() when it closes or fails to show (never on ad load events).
+// Creates its own hidden DontDestroyOnLoad object at startup, so no scene setup is needed.
+// On other platforms both calls are empty, and a copy left in a scene does nothing.
 public class AudioSourceStatePreserver : MonoBehaviour
 {
 #if UNITY_IOS
     private struct AudioState
     {
         public AudioSource source;
-        public bool wasPlaying;
         public float savedTime;
     }
 
-    private readonly List<AudioState> _states = new List<AudioState>();
+    private static AudioSourceStatePreserver _instance;
+    private static readonly List<AudioState> _showSnapshot = new List<AudioState>();
 
-    void OnEnable()
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    private static void Bootstrap()
     {
-        AudioSettings.OnAudioConfigurationChanged += OnAudioConfigChanged;
+        EnsureInstance();
     }
 
-    void OnDisable()
+    private static void EnsureInstance()
     {
-        AudioSettings.OnAudioConfigurationChanged -= OnAudioConfigChanged;
+        if (_instance != null) return;
+        GameObject go = new GameObject("AudioSourceStatePreserver");
+        go.hideFlags = HideFlags.HideInHierarchy;
+        _instance = go.AddComponent<AudioSourceStatePreserver>();
     }
 
-    // This only runs exactly when the game pauses (Ad opens) or unpauses (Ad closes).
-    // Zero CPU cost during normal gameplay!
-    void OnApplicationPause(bool isPaused)
+    void Awake()
     {
-        if (!isPaused) return;
+        if (_instance != null && _instance != this)
+        {
+            Destroy(this); // a scene copy: the startup host already does the work
+            return;
+        }
+        _instance = this;
+        DontDestroyOnLoad(gameObject);
+    }
 
-        // New cycle: this object lives in DontDestroyOnLoad, so the old list may hold
-        // sources from a previous scene. Reset it before taking the new snapshot.
-        _states.Clear();
+    void OnDestroy()
+    {
+        if (_instance == this) _instance = null;
+    }
 
-        // The ad just opened! Take a snapshot of every active AudioSource right now.
+    // Takes the playing sources now (call just before an ad is shown).
+    public static void Snapshot()
+    {
+        _showSnapshot.Clear();
+        AddPlaying(_showSnapshot);
+    }
+
+    // Restarts Unity audio and resumes what was playing before the ad or before this call.
+    public static void ResetAudio()
+    {
+        List<AudioState> states = new List<AudioState>();
+        AddPlaying(states);
+
+        // Add sources that were playing when the ad was shown but are no longer reported as playing.
+        foreach (AudioState s in _showSnapshot)
+        {
+            if (s.source == null) continue;
+            bool known = false;
+            foreach (AudioState t in states)
+            {
+                if (t.source == s.source) { known = true; break; }
+            }
+            if (!known) states.Add(s);
+        }
+        _showSnapshot.Clear();
+
+        AudioSettings.Reset(AudioSettings.GetConfiguration());
+
+        Restore(states, false);
+
+        EnsureInstance();
+        if (_instance != null) _instance.StartCoroutine(RestoreNextFrame(states));
+    }
+
+    private static IEnumerator RestoreNextFrame(List<AudioState> states)
+    {
+        yield return null;
+        Restore(states, true);
+    }
+
+    private static void AddPlaying(List<AudioState> list)
+    {
         AudioSource[] sources = FindObjectsByType<AudioSource>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
         if (sources == null) return;
 
         foreach (AudioSource source in sources)
         {
-            if (source == null) continue; // destroyed or missing: never touch it
-
-            bool playing = source.isPlaying;
-            _states.Add(new AudioState
-            {
-                source = source,
-                wasPlaying = playing,
-                savedTime = (playing && source.loop) ? source.time : 0f
-            });
+            if (source == null || !source.isPlaying) continue;
+            list.Add(new AudioState { source = source, savedTime = source.time });
         }
     }
 
-    private void OnAudioConfigChanged(bool deviceWasChanged)
+    // Plays every source again. Never stops anything.
+    private static void Restore(List<AudioState> states, bool onlyIfSilent)
     {
-        foreach (AudioState state in _states)
+        foreach (AudioState state in states)
         {
             AudioSource source = state.source;
-            // Null check first (e.g. destroyed by a scene change), then skip switched-off ones.
-            if (source == null) continue;
+            if (source == null) continue; // destroyed (e.g. scene change)
             if (!source.isActiveAndEnabled) continue;
+            if (onlyIfSilent && source.isPlaying) continue;
 
-            if (state.wasPlaying)
+            if (source.clip != null && state.savedTime < source.clip.length)
             {
-                if (source.loop && source.clip != null && state.savedTime < source.clip.length)
-                {
-                    source.time = state.savedTime;
-                }
+                source.time = state.savedTime;
+            }
 
-                source.Play();
-            }
-            else
-            {
-                source.Stop();
-            }
+            source.Play();
         }
     }
+#else
+    public static void Snapshot() { }
+    public static void ResetAudio() { }
 #endif
 }

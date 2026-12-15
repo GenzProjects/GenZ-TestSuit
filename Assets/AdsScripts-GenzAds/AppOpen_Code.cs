@@ -92,6 +92,7 @@ public class AppOpen_Code : MonoBehaviour
 
                 return;
             }
+            AudioSourceStatePreserver.Snapshot();
             _ad.Show();
 
         }
@@ -127,11 +128,13 @@ public class AppOpen_Code : MonoBehaviour
             // Set the ad to null to indicate that AppOpenAdManager no longer has another ad to show.
             _ad = null;
             isShowingAd = false;
+            AudioSourceStatePreserver.ResetAudio(); // iOS: bring game audio back after the ad
             LoadOpenApp();
         };
         // Raised when the ad failed to open full screen content.
         ad.OnAdFullScreenContentFailed += (AdError error) =>
         {
+            AudioSourceStatePreserver.ResetAudio(); // iOS: bring game audio back after the ad
 
             // Set the ad to null to indicate that AppOpenAdManager no longer has another ad to show.
             _ad = null;

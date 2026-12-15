@@ -227,12 +227,14 @@ public class AdMob : MonoBehaviour
         };
         interstitialAd.OnAdFullScreenContentClosed += () =>
         {
+            AudioSourceStatePreserver.ResetAudio(); // iOS: bring game audio back after the ad
             RequestInterstitial();
             AdsGapTimer.instance.ResetTimer();
         };
         // Show failed (e.g. the ad expired): Closed never comes, so reload the same way as a failed load
         interstitialAd.OnAdFullScreenContentFailed += (AdError error) =>
         {
+            AudioSourceStatePreserver.ResetAudio(); // iOS: bring game audio back after the ad
             AdsManager.instance.isPausedDuetoAd = false; // nothing was shown
             interRetryPending = true;
         };
@@ -246,6 +248,7 @@ public class AdMob : MonoBehaviour
       
             if (interstitial != null)
             {
+                AudioSourceStatePreserver.Snapshot();
                 interstitial.Show();
                 AdsManager.instance.isPausedDuetoAd = true;
             }
@@ -304,11 +307,13 @@ public class AdMob : MonoBehaviour
         };
         ad.OnAdFullScreenContentClosed += () =>
         {
+            AudioSourceStatePreserver.ResetAudio(); // iOS: bring game audio back after the ad
             DelayRequest();
         };
         // Show failed (e.g. the ad expired): Closed never comes, so reload the same way as a failed load
         ad.OnAdFullScreenContentFailed += (AdError error) =>
         {
+            AudioSourceStatePreserver.ResetAudio(); // iOS: bring game audio back after the ad
             AdsManager.instance.isPausedDuetoAd = false; // nothing was shown
             rewardRetryPending = true;
         };
@@ -325,6 +330,7 @@ public class AdMob : MonoBehaviour
 
         if (rewardedAd.CanShowAd())
             {
+                AudioSourceStatePreserver.Snapshot();
                 rewardedAd.Show((Reward reward) =>
                 {
                     isreward = true;

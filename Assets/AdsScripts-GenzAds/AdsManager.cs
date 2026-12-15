@@ -172,10 +172,6 @@ public class AdsManager : MonoBehaviour
         // interRequestTime += 1;
         Invoke(nameof(LoadInterstitial), 5f);
         Time.timeScale = 1;
-        
-        #if UNITY_IOS
-        AudioSettings.Reset(AudioSettings.GetConfiguration());
-        #endif
     }
     private void OnInterstitialAdFailedToDisplayEvent(string adUnitId, MaxSdkBase.ErrorInfo errorInfo, MaxSdkBase.AdInfo adInfo)
     {
@@ -184,20 +180,14 @@ public class AdsManager : MonoBehaviour
         // interRequestTime += 1;
         Invoke(nameof(LoadInterstitial), 5f);
         Time.timeScale = 1;
-        
-        #if UNITY_IOS
-        AudioSettings.Reset(AudioSettings.GetConfiguration());
-        #endif
+        AudioSourceStatePreserver.ResetAudio(); // iOS: bring game audio back after the ad
     }
     private void OnInterstitialHiddenEvent(string adUnitId, MaxSdkBase.AdInfo adInfo)
     {
         Invoke(nameof(LoadInterstitial), 0.5f);
         Time.timeScale = 1;
         AdsGapTimer.instance.ResetTimer();
-        
-        #if UNITY_IOS
-        AudioSettings.Reset(AudioSettings.GetConfiguration());
-        #endif
+        AudioSourceStatePreserver.ResetAudio(); // iOS: bring game audio back after the ad
     }
 
     int currentCount = 0;
@@ -295,6 +285,7 @@ public class AdsManager : MonoBehaviour
     {
         if (PlayerPrefs.GetInt("MaxAdStop") == 1) return;
         
+        AudioSourceStatePreserver.Snapshot();
         MaxSdk.ShowInterstitial(InterstitialAdUnitId);
        
     }
@@ -337,10 +328,6 @@ public class AdsManager : MonoBehaviour
     {
         print("RewardedAd Loaded event");
         rewardRequestTime = 0;
-        
-        #if UNITY_IOS
-        AudioSettings.Reset(AudioSettings.GetConfiguration());
-        #endif
     }
 
     private void OnRewardedAdLoadFailedEvent(string adUnitId, MaxSdkBase.ErrorInfo errorInfo)
@@ -351,10 +338,6 @@ public class AdsManager : MonoBehaviour
         //     return;
         // rewardRequestTime += 1;
         Invoke(nameof(LoadRewardedAd), 5f);
-        
-        #if UNITY_IOS
-        AudioSettings.Reset(AudioSettings.GetConfiguration());
-        #endif
     }
 
     private void OnRewardedAdFailedToDisplayEvent(string adUnitId, MaxSdkBase.ErrorInfo errorInfo, MaxSdkBase.AdInfo adInfo)
@@ -363,10 +346,7 @@ public class AdsManager : MonoBehaviour
         Callback = null;
         
         Invoke(nameof(LoadRewardedAd), 3f);
-        
-        #if UNITY_IOS
-        AudioSettings.Reset(AudioSettings.GetConfiguration());
-        #endif
+        AudioSourceStatePreserver.ResetAudio(); // iOS: bring game audio back after the ad
     }
 
     private void OnRewardedAdHiddenEvent(string adUnitId, MaxSdkBase.AdInfo adInfo)
@@ -374,19 +354,13 @@ public class AdsManager : MonoBehaviour
         Callback?.Invoke(false);
         Callback = null;
         LoadRewardedAd();
-        
-        #if UNITY_IOS
-        AudioSettings.Reset(AudioSettings.GetConfiguration());
-        #endif
+        AudioSourceStatePreserver.ResetAudio(); // iOS: bring game audio back after the ad
     }
     private void OnRewardedAdDismissedEvent(string adUnitId)
     {
         LoadRewardedAd();
         
-        
-        #if UNITY_IOS
-        AudioSettings.Reset(AudioSettings.GetConfiguration());
-        #endif
+
     }
     private void OnRewardedAdReceivedRewardEvent(string adUnitId, MaxSdk.Reward reward, MaxSdkBase.AdInfo adInfo)
     {
@@ -395,10 +369,6 @@ public class AdsManager : MonoBehaviour
         LoadRewardedAd();
         
         AdsGapTimer.instance.ResetTimer();
-        
-        #if UNITY_IOS
-        AudioSettings.Reset(AudioSettings.GetConfiguration());
-        #endif
     }
 
     void GrantRewardToUser()
@@ -419,6 +389,7 @@ public class AdsManager : MonoBehaviour
             if (IsMaxRewardedReady())
             {
                 AdsManager.instance.isPausedDuetoAd = true;
+                AudioSourceStatePreserver.Snapshot();
                 MaxSdk.ShowRewardedAd(RewardedAdUnitId);
                 rewardedShowCount++;
 
@@ -462,6 +433,7 @@ public class AdsManager : MonoBehaviour
             if (IsMaxRewardedReady())
             {
                 AdsManager.instance.isPausedDuetoAd = true;
+                AudioSourceStatePreserver.Snapshot();
                 MaxSdk.ShowRewardedAd(RewardedAdUnitId);
                 rewardedShowCount++;
             }
