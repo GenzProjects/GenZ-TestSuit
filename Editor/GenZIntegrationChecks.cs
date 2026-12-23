@@ -318,7 +318,7 @@ namespace GenZ.TestSuit
                                     || e.ios.StartsWith("AppLovinMediation", StringComparison.OrdinalIgnoreCase));
                     sec.Add($"{e.name} adapter", CheckStatus.Fail, "missing",
                         $"{spec} isn't installed: MAX can't fill ads from {e.name} on {platform}. "
-                        + (custom ? $"It's a custom network: add its *Dependencies.xml with the {platform} {(ios ? "pod" : "package")} (e.g. under Assets/Editor) {resolveHint}"
+                        + (custom ? $"It's a custom network: add its *Dependencies.xml with the {platform} {(ios ? "pod" : "package")} (e.g. under AdsScripts-GenzAds/Editor) {resolveHint}"
                                   : $"Install it from AppLovin → Integration Manager, {resolveHint}"));
                 }
             }
@@ -435,6 +435,7 @@ namespace GenZ.TestSuit
         static void CheckIosBuild(ReportSection sec, IntegrationSettings s)
         {
             CheckSkAdNetworkIds(sec, s);
+            CheckPodEmbed(sec);
 
             // Who shows the tracking prompt: game code, or MAX's own consent flow.
             string promptIn = null;
@@ -546,8 +547,56 @@ namespace GenZ.TestSuit
                         sec.Add($"SKAdNetwork ID · {network}", CheckStatus.Fail, "missing",
                             $"{id} isn't added to Info.plist on iOS builds, so {network} installs can't be attributed (SKAdNetwork). "
                             + "MAX only adds its own networks' IDs. Add a [PostProcessBuild] script that writes it into SKAdNetworkItems "
-                            + "(like AdsScripts-GenzAds/Editor/HelixSKAdNetwork.cs from GenZ Ads v1.4.1); no Xcode edit needed");
+                            + "(like AdsScripts-GenzAds/Editor/HelixSKAdNetwork.cs from GenZ Ads v1.4.1 and newer); no Xcode edit needed");
                 }
+            }
+        }
+
+        static readonly Regex PodLine = new Regex(@"\bpod\s+\\?['""]([\w.\-/]+)\\?['""](?:\s*,\s*\\?['""]([^'""\\]+)\\?['""])?");
+        static readonly Regex IosPodVersion = new Regex(@"<iosPod\b[^>]*\bname\s*=\s*""([^""]+)""[^>]*\bversion\s*=\s*""([^""]+)""", RegexOptions.IgnoreCase);
+
+        // iOS: AppLovin's SDK and some adapters ship as prebuilt dynamic xcframeworks that must be embedded in the app target, or the app
+        // crashes at launch ("Library not loaded: @rpath/AppLovinSDK.framework"). GenZ Ads v1.4.2 adds a [PostProcessBuild] step that
+        // writes them into the Podfile's Unity-iPhone target (AdsScripts-GenzAds/Editor/Build/AdjustSigSettingScript.cs). A version it
+        // pins must equal the one the SDK's Dependencies.xml asks for, or pod install can't resolve both.
+        static void CheckPodEmbed(ReportSection sec)
+        {
+            string file = null, code = null;
+            foreach (var f in Directory.GetFiles("Assets", "*.cs", SearchOption.AllDirectories).Select(Norm))
+            {
+                if (f.StartsWith("Assets/MaxSdk/", StringComparison.OrdinalIgnoreCase) || f.StartsWith("Assets/ExternalDependencyManager/", StringComparison.OrdinalIgnoreCase)) continue;
+                var text = StripComments(Read(f) ?? "");
+                if (PostProcessHook.IsMatch(text) && text.Contains("Podfile") && text.Contains("Unity-iPhone") && PodLine.IsMatch(text)) { file = f; code = text; break; }
+            }
+            if (file == null)
+            {
+                sec.Add("Dynamic frameworks embedded", CheckStatus.Warn, "no build step",
+                    "No [PostProcessBuild] script adds the prebuilt dynamic pods (AppLovinSDK and others) to the Podfile's Unity-iPhone target. If they aren't embedded, "
+                    + "the app crashes at launch with \"Library not loaded: @rpath/AppLovinSDK.framework\". GenZ Ads v1.4.2 adds "
+                    + "AdsScripts-GenzAds/Editor/Build/AdjustSigSettingScript.cs for this: copy it unless your Xcode build already embeds them");
+                return;
+            }
+
+            var pods = PodLine.Matches(code).Cast<Match>().ToList();
+            sec.Add("Dynamic frameworks embedded", CheckStatus.Pass, string.Join(", ", pods.Select(p => p.Groups[1].Value).Distinct()),
+                $"{file} adds these pods to the Unity-iPhone target after each iOS build, so they're embedded in the app", file, LineAt(code, pods[0].Index));
+
+            // Pinned versions vs. the versions the SDKs' Dependencies.xml files ask for.
+            var wanted = new Dictionary<string, KeyValuePair<string, string>>(StringComparer.OrdinalIgnoreCase); // pod → (version, file)
+            foreach (var x in Directory.GetFiles("Assets", "*Dependencies.xml", SearchOption.AllDirectories).Select(Norm))
+            foreach (Match m in IosPodVersion.Matches(XmlComment.Replace(Read(x) ?? "", "")))
+                if (!wanted.ContainsKey(m.Groups[1].Value)) wanted[m.Groups[1].Value] = new KeyValuePair<string, string>(m.Groups[2].Value.Trim(), x);
+            foreach (var p in pods.Where(p => p.Groups[2].Success))
+            {
+                var pod = p.Groups[1].Value;
+                var pinned = p.Groups[2].Value.Trim();
+                if (!wanted.TryGetValue(pod, out var want)) continue;
+                bool same = string.Equals(pinned.TrimStart('~', '>', '=', ' '), want.Key.TrimStart('~', '>', '=', ' '), StringComparison.OrdinalIgnoreCase);
+                sec.Add($"Embedded pod version · {pod}", same ? CheckStatus.Pass : CheckStatus.Fail, same ? pinned : $"{pinned} ≠ {want.Key}",
+                    same ? $"Matches the version {want.Value} asks for"
+                         : $"{file} pins {pod} {pinned}, but {want.Value} asks for {want.Key} (the SDK was updated): pod install can't resolve both and the iOS build fails. "
+                           + $"Change the version in {Path.GetFileName(file)} to {want.Key}",
+                    file, LineAt(code, p.Index));
             }
         }
 

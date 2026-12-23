@@ -2,6 +2,15 @@
 
 The detailed history is in §10 of [Documentation~/GenZ-TestSuit.md](Documentation~/GenZ-TestSuit.md).
 
+## [1.4.2] - Unreleased
+- **Targets GenZ Ads v1.4.2** (`GenZTestSuitInfo.AdsScriptsVersion` = `1.4.2`). Messages take the version from the new `GenZTestSuitInfo.AdsV` instead of writing it out, so the next GenZ Ads rename changes one line.
+- **Consent form callbacks (no crash on iOS)**, new step 4 section. Google's UMP calls its callbacks from native code, where an exception ends the app on iOS. It fails when a callback uses another object's `Instance` without a null check (the v1.4.1 crash: `FirebaseManager.Instance` was null before Accept), when the form-closed callback isn't wrapped in try/catch or reads a fixed position of the consent string, when Google's form doesn't wait for `ConsentManager.ConsentAccepted`, and when Firebase `SetConsent` fills a kept dictionary with `Add` (throws the second time). These fail for GenZ Ads v1.4.2 projects and warn for older ones.
+- **iOS audio after full-screen ads**, new step 4 section: `AudioSourceStatePreserver.Snapshot()` before every full-screen show, `ResetAudio()` on every close / failed show, never on load or reward events, and no leftover direct `AudioSettings.Reset`. Fails with the iOS target, warns with Android.
+- **In-app purchases (GameAnalytics revenue)**, new step 4 section: warns when a game sells in-app products and uses GameAnalytics but never sends `GameAnalytics.NewBusinessEvent`.
+- **Rewarded: reward on game time** (warning): the reward is granted through `Invoke(…, delay)`, which waits while `Time.timeScale` is 0.
+- **iOS: dynamic frameworks embedded** (step 2): a `[PostProcessBuild]` script must add the dynamic pods (AppLovinSDK…) to the Podfile's `Unity-iPhone` target (warning when there's none), and every version it pins must equal the SDK's `Dependencies.xml` (fail).
+- The custom-network hint now points at `AdsScripts-GenzAds/Editor`, where GenZ Ads keeps AdSurge and Helix.
+
 ## [1.4.1] - GenZ-TestSuit-v1.4.1 (2026-12-15)
 - Version jumps from 1.0.1 to 1.4.1 to match GenZ Ads v1.4.1, the release it targets.
 - **Deep test: AdMob App Open Show never showed the ad.** The row set `AdMob.isPausedDuetoAd=false` for the call, but GenZ Ads v1.33+ keeps that flag on `AdsManager`, so the panel couldn't set it and the Show failed before calling the game. Row names may now list alternatives (`A.x|B.x`): the App Open row and the watch list use `AdsManager.isPausedDuetoAd|AdMob.isPausedDuetoAd`, setting every one the game has. Config v14 resets the deep test rows to the new defaults. A Show on a format that isn't loaded now says so in red instead of a green "called".

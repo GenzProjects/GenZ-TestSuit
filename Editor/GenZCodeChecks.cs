@@ -58,6 +58,9 @@ namespace GenZ.TestSuit
         const string SectionAppOpenSkip = "Code · No App Open ad after a purchase or review";
         const string SectionPlatform = "Code · Platform-only code (Android and iOS builds)";
         const string SectionStartup = "Code · Startup order (consent, App Tracking, Remote Config)";
+        const string SectionConsentCallbacks = "Code · Consent form callbacks (no crash on iOS)";
+        const string SectionAudio = "Code · iOS audio after full-screen ads";
+        const string SectionIap = "Code · In-app purchases (GameAnalytics revenue)";
 
         class Ctx
         {
@@ -117,12 +120,17 @@ namespace GenZ.TestSuit
             CheckBanner(report.Section(SectionBanner, TestStage.AdCalling), ctx);
             CheckReloads(report.Section(SectionReload, TestStage.AdCalling), ctx);
             CheckRevenue(report.Section(SectionRevenue, TestStage.AdCalling), ctx);
-            CheckTimerResets(report.Section(SectionTimer, TestStage.AdCalling), report.Section(SectionRewardCallback, TestStage.AdCalling), ctx);
+            var rewardSec = report.Section(SectionRewardCallback, TestStage.AdCalling);
+            CheckTimerResets(report.Section(SectionTimer, TestStage.AdCalling), rewardSec, ctx);
+            CheckRewardTiming(rewardSec, ctx);
             CheckRemoteConfig(report.Section(SectionRemote, TestStage.AdCalling), ctx);
             CheckRemoteDefaults(report.Section(SectionRemoteDefaults, TestStage.AdCalling), ctx);
             CheckAppOpenSkip(report.Section(SectionAppOpenSkip, TestStage.AdCalling), ctx);
             CheckPlatformCode(report.Section(SectionPlatform, TestStage.AdCalling), ctx);
             CheckStartupOrder(report.Section(SectionStartup, TestStage.AdCalling), ctx);
+            CheckConsentCallbacks(report.Section(SectionConsentCallbacks, TestStage.AdCalling), ctx);
+            CheckAdAudio(report.Section(SectionAudio, TestStage.AdCalling), ctx);
+            CheckIapAnalytics(report.Section(SectionIap, TestStage.AdCalling), ctx);
             CheckLogic(report.Section(SectionLogic, TestStage.AdCalling), ctx);
         }
 
@@ -140,8 +148,8 @@ namespace GenZ.TestSuit
             var folder = AdsScriptsFolder(ctx);
             sec.Add("Checked as", CheckStatus.Info, "GenZ Ads " + ctx.pkg.Label,
                 $"Found from {ctx.pkg.how}. " + (ctx.pkg.V133
-                    ? "v1.4.1 features (consent screen, App Open skip on purchases, GenZLog, RemoteConfigManager) are required."
-                    : "Features added in v1.4.1 are only reported, not required."));
+                    ? GenZTestSuitInfo.AdsV + " features (consent screen, App Open skip on purchases, GenZLog, RemoteConfigManager) are required."
+                    : "Features added in " + GenZTestSuitInfo.AdsV + " are only reported, not required."));
             if (folder == null)
             {
                 sec.Add("Ad scripts folder", CheckStatus.Warn, "not found",
@@ -175,7 +183,7 @@ namespace GenZ.TestSuit
                 sec.Add("Version header", ctx.pkg.V133 ? CheckStatus.Fail : CheckStatus.Info, "none",
                     ctx.pkg.V133
                         ? $"The scripts are v{ctx.pkg.version} ({ctx.pkg.how}) but none starts with \"// {header}{ctx.pkg.version}\": add it as the first line of every script in {folder}"
-                        : $"No script in {folder} starts with \"// {header}…\": a GenZ Ads v1.32 package (the line starts with v1.4.1). Checked as v1.32; the latest release is {header}{expected}");
+                        : $"No script in {folder} starts with \"// {header}…\": a GenZ Ads v1.32 package (the version line comes with v1.33 and newer). Checked as v1.32; the latest release is {header}{expected}");
                 return;
             }
 
@@ -289,7 +297,7 @@ namespace GenZ.TestSuit
                 .OrderBy(d => d.Length).FirstOrDefault();
         }
 
-        // GenZ Ads versions are decimals: 1.32 < 1.33 < 1.4 (= 1.40) < 1.4.1 < 1.41 < 1.5. The first part compares as an integer, every
+        // GenZ Ads versions are decimals: 1.32 < 1.33 < 1.4 (= 1.40) < 1.4.1 < 1.4.2 < 1.41 < 1.5. The first part compares as an integer, every
         // later part as decimal digits (right-padded with zeros), so "1.4" is newer than "1.33" and equal to "1.40".
         static readonly Comparer<string> VersionComparer = Comparer<string>.Create((a, b) =>
         {
@@ -349,13 +357,13 @@ namespace GenZ.TestSuit
             if (v133.Count == 0) return;
             var missing133 = v133.Where(e => c.model.Class(e.Split('|')) == null).Select(e => e.Split('|')[0]).ToList();
             if (c.pkg.V133)
-                sec.Add("Required scripts (v1.4.1)", missing133.Count == 0 ? CheckStatus.Pass : CheckStatus.Fail,
+                sec.Add("Required scripts (" + GenZTestSuitInfo.AdsV + ")", missing133.Count == 0 ? CheckStatus.Pass : CheckStatus.Fail,
                     missing133.Count == 0 ? v133.Count + " found" : "Missing: " + string.Join(", ", missing133),
-                    missing133.Count == 0 ? "Every script GenZ Ads v1.4.1 adds is there"
-                                          : "These come with GenZ Ads v1.4.1: copy them from the release (the package's other scripts call them)");
+                    missing133.Count == 0 ? "Every script GenZ Ads " + GenZTestSuitInfo.AdsV + " adds is there"
+                                          : "These come with GenZ Ads " + GenZTestSuitInfo.AdsV + ": copy them from the release (the package's other scripts call them)");
             else
-                sec.Add("Required scripts (v1.4.1)", CheckStatus.Info, "v1.32 package",
-                    $"Not required for v1.32 (they come with v1.4.1: {string.Join(", ", v133.Select(e => e.Split('|')[0]))})");
+                sec.Add("Required scripts (" + GenZTestSuitInfo.AdsV + ")", CheckStatus.Info, "v1.32 package",
+                    $"Not required for v1.32 (they come with {GenZTestSuitInfo.AdsV}: {string.Join(", ", v133.Select(e => e.Split('|')[0]))})");
         }
 
         // ================================================================= waterfall
@@ -1326,7 +1334,7 @@ namespace GenZ.TestSuit
                 if (!set.Success || set.Index > call.Index)
                 {
                     sec.Add($"{b.FullName}: sets {flagName} before the purchase", NewIn133(c), set.Success ? "after the call" : "not set",
-                        $"Set {flagName} = true before {call.Groups[1].Value}(): otherwise an App Open ad shows when the player returns from the store dialog (GenZ Ads v1.4.1)",
+                        $"Set {flagName} = true before {call.Groups[1].Value}(): otherwise an App Open ad shows when the player returns from the store dialog (GenZ Ads {GenZTestSuitInfo.AdsV})",
                         b.File.path, callLine);
                     continue;
                 }
@@ -1355,7 +1363,7 @@ namespace GenZ.TestSuit
                     {
                         sec.Add($"{h.FullName}: clears {flagName}", NewIn133(c), "not cleared",
                             $"When a purchase {label}, {flagName} stays true if the store dialog didn't send the game to background (it's an overlay, so it often doesn't): "
-                            + $"the next real App Open ad is skipped. Set {flagName} = false a moment after the purchase ends (GenZ Ads v1.4.1)",
+                            + $"the next real App Open ad is skipped. Set {flagName} = false a moment after the purchase ends (GenZ Ads {GenZTestSuitInfo.AdsV})",
                             h.File.path, h.Line);
                         continue;
                     }
@@ -1409,7 +1417,7 @@ namespace GenZ.TestSuit
                 if (!clearAfter.Success)
                     sec.Add($"{r.FullName}: clears {flagName} after the review", NewIn133(c), "not cleared",
                         $"{flagName} stays true after the review: the card is an overlay (and Google's quota often shows none), so the game may not go to background and "
-                        + $"the next real App Open ad is skipped. Set {flagName} = false a moment after LaunchReviewFlow ends (GenZ Ads v1.4.1)",
+                        + $"the next real App Open ad is skipped. Set {flagName} = false a moment after LaunchReviewFlow ends (GenZ Ads {GenZTestSuitInfo.AdsV})",
                         r.File.path, launchLine);
                 else
                 {
@@ -1610,8 +1618,8 @@ namespace GenZ.TestSuit
             if (waiters.Count == 0)
                 sec.Add("Remote Config fetch reported", c.pkg != null && c.pkg.V133 ? CheckStatus.Warn : CheckStatus.Info, "no waiting screen",
                     c.pkg != null && c.pkg.V133
-                        ? "GenZ Ads v1.4.1, but nothing waits for the Remote Config fetch (FirebaseManager.isFetchCompleted / OnRemoteDataFetch): ConsentManager isn't used, so ads may start with default values"
-                        : "Nothing waits for the Remote Config fetch (FirebaseManager.isFetchCompleted / OnRemoteDataFetch; new in v1.4.1): not checked");
+                        ? "GenZ Ads " + GenZTestSuitInfo.AdsV + ", but nothing waits for the Remote Config fetch (FirebaseManager.isFetchCompleted / OnRemoteDataFetch): ConsentManager isn't used, so ads may start with default values"
+                        : "Nothing waits for the Remote Config fetch (FirebaseManager.isFetchCompleted / OnRemoteDataFetch; new in " + GenZTestSuitInfo.AdsV + "): not checked");
             else
             {
                 var w = waiters[0];
@@ -1649,6 +1657,261 @@ namespace GenZ.TestSuit
                                 + "on iOS both can open at once. Wait until the tracking prompt is answered (e.g. ConsentManager.AttPending)",
                         u.File.path, u.Line);
                 }
+        }
+
+        /// <summary>A rule GenZ Ads added in <paramref name="since"/>: Fail for a project on that version or newer, Warn for an older one
+        /// (the bug it guards against is real there too, but the older package didn't promise the fix).</summary>
+        static CheckStatus Since(Ctx c, string since) => c.pkg != null && c.pkg.AtLeast(since) ? CheckStatus.Fail : CheckStatus.Warn;
+
+        /// <summary>Handlers may be subscribed more than once (e.g. initialized twice): keep one per body.</summary>
+        static List<MethodInfo> Distinct(IEnumerable<MethodInfo> methods) =>
+            methods.GroupBy(m => m.File.path + ":" + m.bodyStart).Select(g => g.First()).ToList();
+
+        // ================================================================= consent form callbacks (GenZ Ads v1.4.2)
+
+        static readonly Regex UmpFormShow = new Regex(@"\.\s*Show\s*\(\s*(\w+)\s*\)");
+        static readonly Regex InstanceDeref = new Regex(@"\b(\w+)\s*\.\s*([Ii]nstance)\s*\.\s*\w+");
+        static readonly Regex SetConsentCall = new Regex(@"\bSetConsent\s*\(");
+        static readonly Regex ConsentTypeAdd = new Regex(@"\.\s*Add\s*\(\s*ConsentType\s*\.");
+
+        // Google's UMP calls its callbacks (any method with a FormError parameter) from native code. An exception thrown there isn't
+        // caught by Unity: on iOS the app ends. GenZ Ads v1.4.2 fixed the crash this caused (consent form closed on the welcome screen,
+        // before Accept had started Firebase): the form waits for ConsentManager's Accept, the form-closed callback is wrapped in
+        // try/catch, reads the consent string length-safely and sends it through FirebaseManager.SaveConsentDetail.
+        static void CheckConsentCallbacks(ReportSection sec, Ctx c)
+        {
+            var umpClasses = c.model.Methods.Where(m => UmpUpdate.IsMatch(m.Code)).Select(m => m.owner).Distinct().ToList();
+            if (umpClasses.Count == 0)
+                sec.Add("Google consent form (UMP)", CheckStatus.Info, "no UMP", "No ConsentInformation.Update call found: not checked");
+
+            foreach (var u in umpClasses)
+            {
+                // 1. No other object's Instance used without a null check: it may not exist yet when Google calls back.
+                var callbacks = u.methods.Where(m => Regex.IsMatch(Header(m), @"\([^)]*\bFormError\b")).ToList();
+                int unsafeCount = 0;
+                foreach (var cb in callbacks)
+                foreach (Match d in InstanceDeref.Matches(cb.Code))
+                {
+                    var cls = d.Groups[1].Value;
+                    var prop = d.Groups[2].Value;
+                    if (cls == u.name) continue;
+                    var guardRx = @"\b" + Regex.Escape(cls) + @"\s*\.\s*" + prop;
+                    if (Regex.IsMatch(cb.Code, guardRx + @"\s*(!=|==)\s*null|" + guardRx + @"\s*\?\s*\.")) continue;
+                    unsafeCount++;
+                    sec.Add($"{cb.FullName}: {cls}.{prop}", Since(c, "1.4.2"), $"{cls}.{prop}.…",
+                        $"Google calls {cb.name} from its native code. {cls}.{prop} is null until {cls} has started (Firebase waits for the consent screen's Accept), "
+                        + "and an exception thrown here isn't caught by Unity: on iOS the app ends. Check it for null, or call a static method that is safe before "
+                        + "the object exists (GenZ Ads v1.4.2: FirebaseManager.SaveConsentDetail)",
+                        cb.File.path, cb.File.LineOf(cb.bodyStart + d.Index));
+                    break; // one row per callback
+                }
+                if (callbacks.Count > 0 && unsafeCount == 0)
+                    sec.Add($"{u.name}: callbacks don't need other objects", CheckStatus.Pass, string.Join(", ", callbacks.Select(m => m.name)),
+                        "Google's consent callbacks use no other object's Instance without a null check");
+
+                // 2. The form-closed callback (passed to ConsentForm.Show): wrapped in try/catch, and the consent string read in range.
+                var closed = UmpFormShow.Matches(u.Body).Cast<Match>().Select(x => x.Groups[1].Value).Distinct()
+                    .Select(n => callbacks.FirstOrDefault(m => m.name == n)).Where(m => m != null).ToList();
+                foreach (var d in closed)
+                {
+                    bool guarded = Regex.IsMatch(d.Code, @"\btry\s*\{") && Regex.IsMatch(d.Code, @"\bcatch\b");
+                    sec.Add($"{d.FullName}: wrapped in try/catch", guarded ? CheckStatus.Pass : Since(c, "1.4.2"), guarded ? "try/catch" : "not wrapped",
+                        guarded ? "The consent form's closed callback can't throw back into Google's native code"
+                                : $"Google calls {d.name} from native code when the consent form closes; an exception in it isn't caught by Unity and ends the app on iOS. "
+                                  + "Wrap its body in try/catch and log the exception (GenZ Ads v1.4.2)",
+                        d.File.path, d.Line);
+
+                    // A fixed position read straight from the consent string (IABTCF_PurposeConsents) throws on a shorter string.
+                    var strVars = Regex.Matches(d.Code, @"\b(\w+)\s*=\s*ApplicationPreferences\s*\.\s*GetString\s*\(").Cast<Match>()
+                        .Select(x => x.Groups[1].Value).Distinct();
+                    foreach (var v in strVars)
+                    {
+                        var idx = Regex.Match(d.Code, @"\b" + Regex.Escape(v) + @"\s*\[\s*\d+\s*\]");
+                        if (!idx.Success) continue;
+                        sec.Add($"{d.FullName}: {v}[…] in range", Since(c, "1.4.2"), idx.Value.Trim(),
+                            $"Reads a fixed position of the consent string {v}: a shorter string (no consent given, another CMP version) throws IndexOutOfRange "
+                            + "inside Google's callback, which ends the app on iOS. Copy it into a padded array first and read from that (GenZ Ads v1.4.2)",
+                            d.File.path, d.File.LineOf(d.bodyStart + idx.Index));
+                    }
+                }
+
+                // 3. With a consent screen (ConsentManager), Google's form waits for its Accept.
+                var cm = c.model.Class("ConsentManager");
+                const string waitLabel = ": Google's form waits for the consent screen";
+                if (cm == null)
+                    sec.Add(u.name + waitLabel, CheckStatus.Info, "no ConsentManager", "No ConsentManager in the project, so there's no consent screen to wait for: not checked");
+                else if (!Regex.IsMatch(cm.Body, @"\bevent\b[^;]*\bConsentAccepted\b"))
+                    sec.Add(u.name + waitLabel, Since(c, "1.4.2"), "ConsentManager has no ConsentAccepted",
+                        $"ConsentManager is from before GenZ Ads v1.4.2: {u.name} can open Google's consent form over the welcome screen, before Accept starts "
+                        + $"Firebase, and closing it there crashed iOS builds. Update ConsentManager and {u.name} from GenZ Ads {GenZTestSuitInfo.AdsV}",
+                        cm.file.path, cm.file.LineOf(cm.bodyStart));
+                else
+                {
+                    bool waits = Regex.IsMatch(u.Body, @"\bConsentAccepted\b");
+                    sec.Add(u.name + waitLabel, waits ? CheckStatus.Pass : Since(c, "1.4.2"), waits ? "ConsentManager.ConsentAccepted" : "doesn't wait",
+                        waits ? $"{u.name} starts Google's consent form after Accept on the consent screen (ConsentManager.ConsentAccepted)"
+                              : $"ConsentManager raises ConsentAccepted when Accept is tapped, but {u.name} doesn't wait for it: Google's form can cover the welcome "
+                                + "screen and close before Firebase starts. Start the form from ConsentManager.ConsentAccepted (GenZ Ads v1.4.2)",
+                        u.file.path, u.file.LineOf(u.bodyStart));
+                }
+            }
+
+            // 4. Firebase consent: Dictionary.Add on a kept dictionary throws the second time consent is sent (the form reloads after it closes).
+            var setters = c.model.Methods.Where(m => SetConsentCall.IsMatch(m.Code)).ToList();
+            foreach (var m in setters)
+            {
+                var add = ConsentTypeAdd.Match(m.Code);
+                bool fresh = Regex.IsMatch(m.Code, @"\bnew\s+Dictionary\s*<"); // a new dictionary per call can't hold the key yet
+                if (add.Success && !fresh)
+                    sec.Add($"{m.FullName}: consent sent twice", Since(c, "1.4.2"), "Dictionary.Add",
+                        "Adds the consent types to a dictionary kept between calls: the second time consent is sent (the form is reloaded after it closes) Add throws "
+                        + "\"same key already added\". Set them with the indexer (dict[ConsentType.AdStorage] = …) instead (GenZ Ads v1.4.2)",
+                        m.File.path, m.File.LineOf(m.bodyStart + add.Index));
+                else
+                    sec.Add($"{m.FullName}: consent sent twice", CheckStatus.Pass, "", "Sending consent again doesn't throw", m.File.path, m.Line);
+            }
+        }
+
+        // ================================================================= iOS audio after full-screen ads (GenZ Ads v1.4.1)
+
+        static readonly Regex MaxAppOpenShow = new Regex(@"\bMaxSdk\s*\.\s*ShowAppOpenAd\s*\(");
+        static readonly Regex RawAudioReset = new Regex(@"\bAudioSettings\s*\.\s*Reset\s*\(");
+
+        // iOS mutes the game's audio around a full-screen ad. GenZ Ads v1.4.1's AudioSourceStatePreserver brings it back:
+        // Snapshot() just before every full-screen ad shows, ResetAudio() when it closes or fails to show, never on load events.
+        static void CheckAdAudio(ReportSection sec, Ctx c)
+        {
+            var missing = c.ios == false ? CheckStatus.Warn : CheckStatus.Fail;
+            string note = c.ios == false ? " (iOS only: the Android build isn't affected)" : "";
+            var preserver = c.model.classes.FirstOrDefault(k => k.methods.Any(m => m.name == "Snapshot") && k.methods.Any(m => m.name == "ResetAudio"));
+            var raw = c.adMethods.Where(m => RawAudioReset.IsMatch(m.Code) && m.owner != preserver).ToList();
+
+            if (preserver == null)
+            {
+                bool required = c.pkg != null && c.pkg.AtLeast("1.4.1");
+                sec.Add("AudioSourceStatePreserver", required ? missing : CheckStatus.Info, "missing",
+                    (required ? $"GenZ Ads {GenZTestSuitInfo.AdsV} brings game audio back after full-screen ads on iOS with AudioSourceStatePreserver "
+                                + "(Snapshot() before the ad, ResetAudio() after), but it isn't in the project: copy it from the release"
+                              : "No AudioSourceStatePreserver (new in GenZ Ads v1.4.1): not checked")
+                    + (raw.Count > 0 ? $". {raw[0].FullName} calls AudioSettings.Reset directly, which restarts audio without playing the game's sounds again" : "") + note,
+                    raw.FirstOrDefault()?.File.path, raw.FirstOrDefault()?.Line ?? 0);
+                return;
+            }
+
+            var p = Regex.Escape(preserver.name);
+            var snapRx = new Regex(@"\b" + p + @"\s*\.\s*Snapshot\s*\(");
+            var resetRx = new Regex(@"\b" + p + @"\s*\.\s*ResetAudio\s*\(");
+
+            // 1. Snapshot() before every full-screen show (in the same method, before the call).
+            var fullScreenFields = c.ad.SelectMany(k => AdmobAdField.Matches(k.Body).Cast<Match>())
+                .Where(x => x.Groups[1].Value != "BannerView").Select(x => x.Groups[2].Value).Distinct().ToList();
+            var shows = new List<KeyValuePair<Regex, string>>
+            {
+                new KeyValuePair<Regex, string>(MaxInterShow, "MAX interstitial"),
+                new KeyValuePair<Regex, string>(MaxRewShow, "MAX rewarded"),
+                new KeyValuePair<Regex, string>(MaxAppOpenShow, "MAX App Open"),
+            };
+            if (fullScreenFields.Count > 0)
+                shows.Add(new KeyValuePair<Regex, string>(new Regex(@"\b(" + string.Join("|", fullScreenFields.Select(Regex.Escape)) + @")\s*\.\s*Show\s*\("), "AdMob full-screen"));
+            int showCount = 0, noSnap = 0;
+            foreach (var m in c.adMethods)
+            foreach (var s in shows)
+            foreach (Match at in s.Key.Matches(m.Code))
+            {
+                showCount++;
+                if (snapRx.IsMatch(m.Code.Substring(0, at.Index))) continue;
+                noSnap++;
+                sec.Add($"{m.FullName}: {s.Value} show", missing, "no Snapshot()",
+                    $"Shows a full-screen ad without calling {preserver.name}.Snapshot() just before it, so ResetAudio() doesn't know which sounds to play again "
+                    + "after the ad and the game stays silent on iOS. Call Snapshot() right before the show" + note,
+                    m.File.path, m.File.LineOf(m.bodyStart + at.Index));
+            }
+            if (showCount > 0 && noSnap == 0)
+                sec.Add("Snapshot() before every full-screen ad", CheckStatus.Pass, $"{showCount} show call{(showCount == 1 ? "" : "s")}",
+                    $"{preserver.name}.Snapshot() runs just before every interstitial, rewarded and App Open show");
+
+            // 2. ResetAudio() when the ad closes or fails to show.
+            var closes = Distinct(Handlers(c, @"MaxSdkCallbacks\s*\.\s*(Interstitial|Rewarded|AppOpen)\s*\.\s*(OnAdHiddenEvent|OnAdDisplayFailedEvent)")
+                .Concat(Handlers(c, @"\.\s*OnAdFullScreenContent(Closed|Failed)\b")));
+            int noReset = 0;
+            foreach (var h in closes)
+            {
+                if (c.model.Reaches(h, resetRx, c.ad, 1, out _)) continue;
+                noReset++;
+                sec.Add($"{h.FullName}: audio back after the ad", missing, "no ResetAudio()",
+                    $"Runs when a full-screen ad closes or fails to show, but doesn't call {preserver.name}.ResetAudio(): the game's sounds stay off on iOS after the ad" + note,
+                    h.File.path, h.Line);
+            }
+            if (closes.Count > 0 && noReset == 0)
+                sec.Add("ResetAudio() when every full-screen ad closes", CheckStatus.Pass, $"{closes.Count} handler{(closes.Count == 1 ? "" : "s")}",
+                    $"Every closed / failed-to-show callback calls {preserver.name}.ResetAudio()");
+
+            // 3. Never on load or reward events: resetting audio there cuts the game's sounds while no ad is on screen.
+            var loads = Distinct(Handlers(c, @"MaxSdkCallbacks\s*\.\s*(Interstitial|Rewarded|AppOpen)\s*\.\s*(OnAdLoadedEvent|OnAdLoadFailedEvent|OnAdReceivedRewardEvent)"));
+            var onLoad = loads.Where(h => resetRx.IsMatch(h.Code) || RawAudioReset.IsMatch(h.Code)).ToList();
+            foreach (var h in onLoad)
+                sec.Add($"{h.FullName}: no audio reset", CheckStatus.Warn, "resets audio",
+                    "Resets audio on a load or reward event: the game's sounds cut out while no ad is on screen. Reset it only when the ad closes or fails to show",
+                    h.File.path, h.Line);
+            if (loads.Count > 0 && onLoad.Count == 0)
+                sec.Add("No audio reset on load events", CheckStatus.Pass, "", "Load, load-failed and reward events leave the game's audio alone");
+
+            // 4. Leftover direct resets (before v1.4.1 the ad scripts called AudioSettings.Reset themselves).
+            foreach (var m in raw.Where(m => !onLoad.Contains(m)))
+                sec.Add($"{m.FullName}: AudioSettings.Reset", CheckStatus.Warn, "direct reset",
+                    $"Calls AudioSettings.Reset directly: that restarts iOS audio without playing the game's sounds again. Call {preserver.name}.ResetAudio() instead",
+                    m.File.path, m.File.LineOf(m.bodyStart + RawAudioReset.Match(m.Code).Index));
+        }
+
+        // ================================================================= reward granted on game time
+
+        static readonly Regex DelayedInvoke = new Regex(@"\bInvoke\s*\(\s*(?:nameof\s*\(\s*(\w+)\s*\)|""(\w+)"")\s*,");
+
+        // A reward granted through Invoke(name, delay) waits on game time: with Time.timeScale = 0 (game paused while the ad shows)
+        // it only arrives when the game resumes, and never if the object is disabled first.
+        static void CheckRewardTiming(ReportSection sec, Ctx c)
+        {
+            var paths = Distinct(Handlers(c, @"MaxSdkCallbacks\s*\.\s*Rewarded\s*\.\s*OnAdReceivedRewardEvent")
+                .Concat(c.adMethods.Where(m => AdmobRewShow.IsMatch(m.Code) && !MaxRewShow.IsMatch(m.Code))));
+            if (paths.Count == 0) return;
+            int delayed = 0;
+            foreach (var m in paths)
+            foreach (Match im in DelayedInvoke.Matches(m.CodeWithStrings))
+            {
+                var target = im.Groups[1].Success ? im.Groups[1].Value : im.Groups[2].Value;
+                var t = m.owner.methods.FirstOrDefault(x => x.name == target);
+                if (t == null || !c.delegateFields.Any(f => Regex.IsMatch(t.Code, @"\b" + Regex.Escape(f) + @"\s*(\?\s*\.\s*Invoke\s*\(|\()"))) continue;
+                delayed++;
+                sec.Add($"{m.FullName}: reward on game time", CheckStatus.Warn, $"Invoke({target}, …)",
+                    $"The reward is granted through Invoke({target}, delay), which counts game time: while Time.timeScale is 0 (a game paused during the ad) "
+                    + $"the reward waits until the game resumes, and it's lost if {m.owner.name}'s object is disabled first. If any game pauses time while an ad "
+                    + "shows, grant it from a coroutine with WaitForSecondsRealtime instead",
+                    m.File.path, m.File.LineOf(m.bodyStart + im.Index));
+            }
+            if (delayed == 0)
+                sec.Add("Reward not delayed on game time", CheckStatus.Pass, "", "No reward callback waits on game time (Invoke with a delay)");
+        }
+
+        // ================================================================= in-app purchases → GameAnalytics revenue
+
+        static readonly Regex StartsPurchase = new Regex(@"\b(InitiatePurchase|PurchaseProduct)\s*\(");
+        static readonly Regex GaCall = new Regex(@"\bGameAnalytics\s*\.\s*\w+\s*\(");
+        static readonly Regex GaBusiness = new Regex(@"\bGameAnalytics\s*\.\s*NewBusinessEvent\w*\s*\(");
+
+        // GenZ Ads v1.4.2's unityInApp sends a GameAnalytics Business event for every purchase made in the session: it marks the
+        // player as paying and fills Revenue / ARPPU in GameAnalytics.
+        static void CheckIapAnalytics(ReportSection sec, Ctx c)
+        {
+            var scanned = c.adMethods.Concat(c.gameMethods).ToList();
+            var iap = scanned.FirstOrDefault(m => StartsPurchase.IsMatch(m.Code));
+            if (iap == null) { sec.Add("GameAnalytics Business event", CheckStatus.Info, "no purchases", "No in-app purchase code (InitiatePurchase / PurchaseProduct): not checked"); return; }
+            if (!scanned.Any(m => GaCall.IsMatch(m.Code))) { sec.Add("GameAnalytics Business event", CheckStatus.Info, "no GameAnalytics", "The scripts don't call GameAnalytics: not checked"); return; }
+            var biz = scanned.FirstOrDefault(m => GaBusiness.IsMatch(m.Code));
+            sec.Add("GameAnalytics Business event", biz != null ? CheckStatus.Pass : CheckStatus.Warn, biz?.FullName ?? "never sent",
+                biz != null ? $"Purchases send GameAnalytics.NewBusinessEvent ({biz.FullName}): paying players and revenue show in GameAnalytics"
+                            : $"{iap.FullName} sells in-app products, but nothing sends GameAnalytics.NewBusinessEvent: GameAnalytics can't tell paying players apart "
+                              + "(Is paying, Revenue, ARPPU stay empty). GenZ Ads v1.4.2's unityInApp sends one for every purchase made in the session",
+                (biz ?? iap).File.path, (biz ?? iap).Line);
         }
 
         // ================================================================= other logic

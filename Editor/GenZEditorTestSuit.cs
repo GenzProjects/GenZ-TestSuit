@@ -90,7 +90,7 @@ namespace GenZ.TestSuit
             // The GenZ Ads version the project uses: v1.33 features are required from v1.33 projects, only reported for v1.32.
             var adsPkg = GenZCodeChecks.DetectAdsVersion();
             env.Add("GenZ Ads package", CheckStatus.Info, adsPkg.Label + (adsPkg.folder != null ? " · " + adsPkg.folder : ""),
-                $"Checked as {adsPkg.Label}, from {adsPkg.how}" + (adsPkg.V133 ? "" : ". Features added in v1.4.1 are only reported"));
+                $"Checked as {adsPkg.Label}, from {adsPkg.how}" + (adsPkg.V133 ? "" : ". Features added in " + GenZTestSuitInfo.AdsV + " are only reported"));
 
             if (EditorUtility.scriptCompilationFailed)
                 env.Add("Script compilation", CheckStatus.Fail, "", "The project has compile errors — fix them first (Console). Scene scripts show as Missing until then.")
@@ -299,8 +299,8 @@ namespace GenZ.TestSuit
                 var status = v133 ? CheckStatus.Fail : script ? CheckStatus.Warn : CheckStatus.Info;
                 sec.Add("ConsentManager", status, script ? "not in a scene" : v133 ? "missing" : "v1.32 package",
                     script ? $"The ConsentManager script exists but isn't in the first build scene ({(build.Count > 0 ? build[0] : "none")}) or the SDK scene: no consent screen, and nothing starts the ad objects"
-                    : v133 ? "GenZ Ads v1.4.1 starts the game from ConsentManager (consent screen, then the analytics and ad objects): copy it from the release and put it in the first scene"
-                           : "No ConsentManager (GenZ Ads v1.32; it's new in v1.4.1): not checked");
+                    : v133 ? "GenZ Ads " + GenZTestSuitInfo.AdsV + " starts the game from ConsentManager (consent screen, then the analytics and ad objects): copy it from the release and put it in the first scene"
+                           : "No ConsentManager (GenZ Ads v1.32; it's new in " + GenZTestSuitInfo.AdsV + "): not checked");
                 return;
             }
 
@@ -597,7 +597,7 @@ namespace GenZ.TestSuit
             env.Add("SDK scene", CheckStatus.Pass, best.scene.name, best.scene.path);
             env.Add("Ads object", nameMissed ? CheckStatus.Warn : CheckStatus.Pass, LastAdsObjectPath,
                 (nameMissed ? $"No object named \"{wantedName}\" — " : "") + how
-                + (best.activeInHierarchy ? "" : ConsentStartedObjects(scenes).Contains(best) ? " · inactive in the scene, started by ConsentManager (GenZ Ads v1.4.1)" : " · note: object is inactive"));
+                + (best.activeInHierarchy ? "" : ConsentStartedObjects(scenes).Contains(best) ? " · inactive in the scene, started by ConsentManager (GenZ Ads " + GenZTestSuitInfo.AdsV + ")" : " · note: object is inactive"));
             return best;
         }
 
@@ -690,7 +690,7 @@ namespace GenZ.TestSuit
                 {
                     bool started = ctx.startedByConsent.Contains(comp.gameObject) || comp.GetComponentsInParent<Transform>(true).Any(t => ctx.startedByConsent.Contains(t.gameObject));
                     where = $"on its own object {comp.gameObject.scene.name} › {HierarchyPath(comp.transform)}"
-                            + (ctx.v133 ? " (GenZ Ads v1.4.1 layout" + (started ? ", started by ConsentManager)" : ")")
+                            + (ctx.v133 ? " (GenZ Ads " + GenZTestSuitInfo.AdsV + " layout" + (started ? ", started by ConsentManager)" : ")")
                                         : " — GenZ Ads v1.32 keeps it on the Ads object");
                     status = ctx.v133 ? CheckStatus.Pass : CheckStatus.Warn;
                 }

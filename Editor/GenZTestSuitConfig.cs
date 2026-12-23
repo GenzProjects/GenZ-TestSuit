@@ -17,8 +17,10 @@ namespace GenZ.TestSuit
         /// The GenZ ad scripts (AdsScripts-GenzAds) version this suite checks for: every script there starts with
         /// "// GenzMonetization-v&lt;version&gt;". Raise it with each GenZ Ads release (CodeCheckSettings.adsScriptsVersion overrides it per project).
         /// </summary>
-        public const string AdsScriptsVersion = "1.4.1";
+        public const string AdsScriptsVersion = "1.4.2";
         public const string AdsScriptsHeader = "GenzMonetization-v";
+        /// <summary>"v" + <see cref="AdsScriptsVersion"/>, for messages ("GenZ Ads v1.4.2"). Use it instead of writing the version in a message.</summary>
+        public const string AdsV = "v" + AdsScriptsVersion;
     }
 
     /// <summary>How a field's value is validated. Every ID kind also fails on any whitespace.</summary>
@@ -57,7 +59,7 @@ namespace GenZ.TestSuit
             "AdMob|Admob", "AdsIds", "AdsManager", "Analytics", "AppmetricaAnalytics", "AppOpen_Code",
             "FirebaseManager", "GA_Aanalytics", "InAppCalling", "InAppReviewManager", "UmpManager", "unityInApp", "AdsGapTimer"
         };
-        [Tooltip("Scripts a GenZ Ads v1.4.1 (or newer) project must also have. A v1.32 project doesn't need them.")]
+        [Tooltip("Scripts a GenZ Ads v1.33 (or newer) project must also have. A v1.32 project doesn't need them.")]
         public string[] requiredScriptsV133 = { "RemoteConfigManager", "GenZLog", "ConsentManager" };
         [Tooltip("Interstitial cooldown timer class.")]
         public string gapTimerClass = "AdsGapTimer";
