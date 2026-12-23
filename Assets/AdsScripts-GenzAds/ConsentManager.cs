@@ -23,7 +23,8 @@ using Unity.Advertisement.IosSupport; // com.unity.ads.ios-support: only compile
 /// </summary>
 public class ConsentManager : MonoBehaviour
 {
-    const string ConsentKey = "isConsentGiven";
+    /// <summary>PlayerPrefs key: 1 once the user tapped Accept on the welcome/consent screen. UmpManager waits for it.</summary>
+    public const string ConsentKey = "isConsentGiven";
 
     public GameObject _consentScreen;
     public GameObject _loadingScreen;
@@ -59,13 +60,16 @@ public class ConsentManager : MonoBehaviour
     /// <summary>iOS: true while the App Tracking Transparency answer is awaited. UmpManager waits until it's false.</summary>
     public static bool AttPending { get; private set; }
 
+    /// <summary>Raised when the user taps Accept on the consent screen. UmpManager starts Google's consent form then.</summary>
+    public static event System.Action ConsentAccepted;
+
     [Tooltip("iOS: longest wait (seconds, real time) for Apple's tracking prompt to be answered. Only matters if the prompt "
              + "never appears; time with the prompt open doesn't count, because the game is paused then.")]
     public float attPromptTimeout = 30f;
 
     bool analyticsStarted, monetizationStarted, proceeding;
 
-    static bool ConsentGiven => PlayerPrefs.GetInt(ConsentKey, 0) == 1;
+    public static bool ConsentGiven => PlayerPrefs.GetInt(ConsentKey, 0) == 1;
 
     void Awake()
     {
@@ -137,6 +141,7 @@ public class ConsentManager : MonoBehaviour
         if (proceeding) return; // double tap
         PlayerPrefs.SetInt(ConsentKey, 1);
         PlayerPrefs.Save();
+        ConsentAccepted?.Invoke(); // UmpManager: start Google's consent form now that Firebase is starting
         StartCoroutine(AfterConsent());
     }
 
@@ -187,10 +192,11 @@ public class ConsentManager : MonoBehaviour
 
     void LoadNextScene()
     {
-        if (loadTargetSceneBy == SceneLoadMode.BuildIndex)
-            SceneManager.LoadScene(targetSceneBuildIndex);
-        else
-            SceneManager.LoadScene(targetSceneName);
+        Splash.instance.LoadLevel();
+        // if (loadTargetSceneBy == SceneLoadMode.BuildIndex)
+        //     SceneManager.LoadScene(targetSceneBuildIndex);
+        // else
+        //     SceneManager.LoadScene(targetSceneName);
     }
 
     public void OpenPrivacyLink(string privacyUrlLink)
