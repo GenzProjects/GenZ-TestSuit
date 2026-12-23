@@ -79,6 +79,7 @@ public class FirebaseManager : MonoBehaviour
             // Set default session duration values.
             //  FirebaseAnalytics.SetSessionTimeoutDuration(new TimeSpan(0, 30, 0));
             _firebaseInitialized = true;
+            ApplyPendingConsent(); // consent chosen in Google's form before Firebase was ready
             var app = FirebaseApp.DefaultInstance;
             // Used before the first fetch and for keys missing from the console (RemoteConfigManager.Defaults).
             var defaults = RemoteConfigManager.Defaults();
@@ -185,23 +186,48 @@ public class FirebaseManager : MonoBehaviour
     #endregion
 
 
+    // PlayerPrefs key holding the consent choice ('1' personalized, '0' not) until Firebase can take it.
+    const string PendingConsentKey = "FirebasePendingConsent";
+
+    /// <summary>
+    /// Safe to call at any time, even before FirebaseManager exists or Firebase is initialized (e.g. Google's consent
+    /// form closed on the splash/welcome screen). The choice is saved and applied as soon as Firebase is ready.
+    /// </summary>
+    public static void SaveConsentDetail(char ad_Personalization)
+    {
+        PlayerPrefs.SetString(PendingConsentKey, ad_Personalization == '1' ? "1" : "0");
+        PlayerPrefs.Save();
+        if (Instance != null)
+            Instance.ApplyPendingConsent();
+    }
+
+    void ApplyPendingConsent()
+    {
+        if (!_firebaseInitialized || !PlayerPrefs.HasKey(PendingConsentKey)) return;
+        SendFirebaseConsentDetail(PlayerPrefs.GetString(PendingConsentKey) == "1" ? '1' : '0');
+        PlayerPrefs.DeleteKey(PendingConsentKey);
+        PlayerPrefs.Save();
+    }
+
     private ConsentStatus _consentStatus;
     Dictionary<ConsentType, ConsentStatus> consentdata = new Dictionary<ConsentType, ConsentStatus>();
     public void SendFirebaseConsentDetail(char ad_Personalization)
     {
-        _consentStatus = (ad_Personalization == '1') ? (ConsentStatus.Granted) : (ConsentStatus.Denied);
-        consentdata.Add(ConsentType.AnalyticsStorage, _consentStatus);
+        try
+        {
+            _consentStatus = (ad_Personalization == '1') ? (ConsentStatus.Granted) : (ConsentStatus.Denied);
+            // Indexer, not Add: Add throws "same key already added" the second time consent is sent.
+            consentdata[ConsentType.AnalyticsStorage] = _consentStatus;
+            consentdata[ConsentType.AdStorage] = _consentStatus;
+            consentdata[ConsentType.AdUserData] = _consentStatus;
+            consentdata[ConsentType.AdPersonalization] = _consentStatus;
 
-        _consentStatus = (ad_Personalization == '1') ? (ConsentStatus.Granted) : (ConsentStatus.Denied);
-        consentdata.Add(ConsentType.AdStorage, _consentStatus);
-
-        _consentStatus = (ad_Personalization == '1') ? (ConsentStatus.Granted) : (ConsentStatus.Denied);
-        consentdata.Add(ConsentType.AdUserData, _consentStatus);
-
-        _consentStatus = (ad_Personalization == '1') ? (ConsentStatus.Granted) : (ConsentStatus.Denied);
-        consentdata.Add(ConsentType.AdPersonalization, _consentStatus);
-
-        FirebaseAnalytics.SetConsent(consentdata);
+            FirebaseAnalytics.SetConsent(consentdata);
+        }
+        catch (Exception e)
+        {
+            Debug.LogError("Firebase SetConsent failed: " + e);
+        }
     }
 
     #region TaicheCodes
