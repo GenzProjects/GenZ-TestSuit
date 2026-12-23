@@ -1,4 +1,4 @@
-// GenzMonetization-v1.4.1
+// GenzMonetization-v1.4.2
 #if UNITY_IOS
 using System;
 using System.Collections.Generic;

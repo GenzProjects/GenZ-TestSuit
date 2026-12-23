@@ -1,4 +1,4 @@
-// GenzMonetization-v1.4.1
+// GenzMonetization-v1.4.2
 using GoogleMobileAds.Api;
 using System.Collections.Generic;
 using System.Text;

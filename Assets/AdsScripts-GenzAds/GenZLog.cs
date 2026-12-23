@@ -1,4 +1,4 @@
-// GenzMonetization-v1.4.1
+// GenzMonetization-v1.4.2
 using System.Collections;
 using AdjustSdk;
 using UnityEngine;

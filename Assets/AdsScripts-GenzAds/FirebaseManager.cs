@@ -1,4 +1,4 @@
-﻿// GenzMonetization-v1.4.1
+﻿// GenzMonetization-v1.4.2
 using Firebase;
 using Firebase.Analytics;
 using Firebase.Extensions;
