@@ -446,7 +446,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 827277e69cb4c914fad0a986b493577e, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 74ac0ac7527cd4663a5dac1f44502762, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -573,8 +573,8 @@ GameObject:
   - component: {fileID: 4056556315811669463}
   - component: {fileID: 294469069272491526}
   - component: {fileID: 665876946794912675}
-  - component: {fileID: 2929033337932084425}
   - component: {fileID: 4517750112424774076}
+  - component: {fileID: 4634572144861189372}
   m_Layer: 5
   m_Name: UnityIAP
   m_TagString: Untagged
@@ -667,19 +667,6 @@ MonoBehaviour:
   m_BlockingMask:
     serializedVersion: 2
     m_Bits: 4294967295
---- !u!114 &2929033337932084425
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 7474282825039465512}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: e04496ee869c1454b8a8c81054311dab, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  canvasObj: {fileID: 294469069272491526}
 --- !u!114 &4517750112424774076
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -698,6 +685,19 @@ MonoBehaviour:
   failScreenDuration: 1
   successIAPScreen: {fileID: 252631833272509934}
   successScreenDuration: 1.5
+--- !u!114 &4634572144861189372
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7474282825039465512}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9eb8b6fa7026eb748868d9a0bb57f3a5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  canvasObj: {fileID: 294469069272491526}
 --- !u!1 &7829318430476109512
 GameObject:
   m_ObjectHideFlags: 0
@@ -763,7 +763,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 4b56645d638a5c246915e9076bd2a4d6, type: 3}
+  m_Sprite: {fileID: 21300000, guid: cc5aff78dc6984927a1016079c2b374c, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
