@@ -192,11 +192,11 @@ public class ConsentManager : MonoBehaviour
 
     void LoadNextScene()
     {
-        Splash.instance.LoadLevel();
-        // if (loadTargetSceneBy == SceneLoadMode.BuildIndex)
-        //     SceneManager.LoadScene(targetSceneBuildIndex);
-        // else
-        //     SceneManager.LoadScene(targetSceneName);
+
+        if (loadTargetSceneBy == SceneLoadMode.BuildIndex)
+            SceneManager.LoadScene(targetSceneBuildIndex);
+        else
+            SceneManager.LoadScene(targetSceneName);
     }
 
     public void OpenPrivacyLink(string privacyUrlLink)
