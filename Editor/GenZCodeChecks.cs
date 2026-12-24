@@ -1610,6 +1610,7 @@ namespace GenZ.TestSuit
         // A game without these (v1.32) only gets Info rows.
         static void CheckStartupOrder(ReportSection sec, Ctx c)
         {
+            if (c.ios != false) CheckAttFirst(sec, c); // GenZIosChecks.cs
             // 1. Something waits for the fetch → it must hear about success and failure.
             var waiters = c.model.Methods.Where(m => FetchWait.IsMatch(m.Code) && !Regex.IsMatch(m.Code, @"\bNotifyRemoteDataFetch\b")
                                                       && !Regex.IsMatch(m.owner.Body, @"\bstatic\s+event\b[^;]*\bOnRemoteDataFetch\b")).ToList();
@@ -1641,7 +1642,8 @@ namespace GenZ.TestSuit
             // 2. iOS: when the game asks for tracking permission, Google's UMP form must wait for that answer.
             var att = c.model.Methods.FirstOrDefault(m => AttPrompt.IsMatch(m.Code));
             var ump = c.model.Methods.Where(m => UmpUpdate.IsMatch(m.Code)).ToList();
-            if (att == null)
+            if (att == null && c.ios != false) { } // CheckAttFirst reported it
+            else if (att == null)
                 sec.Add("iOS: tracking prompt before UMP", CheckStatus.Info, "no tracking prompt",
                     "No code asks for Apple's tracking permission (RequestAuthorizationTracking): not checked");
             else if (ump.Count == 0)
@@ -1784,15 +1786,16 @@ namespace GenZ.TestSuit
             var missing = c.ios == false ? CheckStatus.Warn : CheckStatus.Fail;
             string note = c.ios == false ? " (iOS only: the Android build isn't affected)" : "";
             var preserver = c.model.classes.FirstOrDefault(k => k.methods.Any(m => m.name == "Snapshot") && k.methods.Any(m => m.name == "ResetAudio"));
+            CheckAudioListener(sec, c, missing); // GenZIosChecks.cs
             var raw = c.adMethods.Where(m => RawAudioReset.IsMatch(m.Code) && m.owner != preserver).ToList();
 
             if (preserver == null)
             {
                 bool required = c.pkg != null && c.pkg.AtLeast("1.4.1");
-                sec.Add("AudioSourceStatePreserver", required ? missing : CheckStatus.Info, "missing",
+                sec.Add("AudioSourceStatePreserver", required ? missing : c.ios == true ? CheckStatus.Warn : CheckStatus.Info, "missing",
                     (required ? $"GenZ Ads {GenZTestSuitInfo.AdsV} brings game audio back after full-screen ads on iOS with AudioSourceStatePreserver "
                                 + "(Snapshot() before the ad, ResetAudio() after), but it isn't in the project: copy it from the release"
-                              : "No AudioSourceStatePreserver (new in GenZ Ads v1.4.1): not checked")
+                              : "No AudioSourceStatePreserver (new in GenZ Ads v1.4.1)" + (c.ios == true ? ": on iOS the game can stay silent after a full-screen ad. Copy it from GenZ Ads" : ": not checked"))
                     + (raw.Count > 0 ? $". {raw[0].FullName} calls AudioSettings.Reset directly, which restarts audio without playing the game's sounds again" : "") + note,
                     raw.FirstOrDefault()?.File.path, raw.FirstOrDefault()?.Line ?? 0);
                 return;
@@ -1801,6 +1804,8 @@ namespace GenZ.TestSuit
             var p = Regex.Escape(preserver.name);
             var snapRx = new Regex(@"\b" + p + @"\s*\.\s*Snapshot\s*\(");
             var resetRx = new Regex(@"\b" + p + @"\s*\.\s*ResetAudio\s*\(");
+
+            CheckAudioPreserver(sec, c, preserver, missing, note); // GenZIosChecks.cs
 
             // 1. Snapshot() before every full-screen show (in the same method, before the call).
             var fullScreenFields = c.ad.SelectMany(k => AdmobAdField.Matches(k.Body).Cast<Match>())

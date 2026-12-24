@@ -12,7 +12,7 @@ namespace GenZ.TestSuit
     /// manifest setup. Reads files only (no UnityEditor), so it also runs from the console harness.
     /// Paths are relative to the project root (the working directory in the Editor).
     /// </summary>
-    public static class GenZIntegrationChecks
+    public static partial class GenZIntegrationChecks
     {
         const string SectionFirebase = "SDK · Firebase config";
         const string SectionDeps = "SDK · Installed and resolved (Android dependencies)";
@@ -41,10 +41,13 @@ namespace GenZ.TestSuit
             CheckDependencies(report.Section(ios ? SectionDepsIos : SectionDeps, TestStage.Integration), s, projectSettings, ios);
             CheckMaxAdapters(report.Section(SectionAdapters, TestStage.Integration), s, projectSettings, ios);
             if (ios)
+            {
+                RunIos(report, s, projectSettings); // GenZIosChecks.cs
                 CheckIosBuild(report.Section(SectionIos, TestStage.Integration), s);
+            }
             else
                 CheckBuildSetup(report.Section(SectionBuild, TestStage.Integration), projectSettings, s);
-            CheckGaAdFormats(report, s, projectSettings);
+            CheckGaAdFormats(report, s, projectSettings, ios);
         }
 
         // ================================================================= Firebase
@@ -252,10 +255,10 @@ namespace GenZ.TestSuit
         static readonly Regex GradleDep = new Regex(@"^[ \t]*(?:implementation|api|compile)\s*\(?\s*['""]([^'"":\s]+):([^'"":\s]+):([^'""\s]+)['""]", RegexOptions.Multiline);
         static readonly Regex AarName = new Regex(@"^([\w.-]+?)\.([\w-]+)-(\d[\w.\-\[\]]*)\.(aar|jar)$");
 
-        static readonly Regex IosPodTag = new Regex(@"<iosPod\b([^>]*)>", RegexOptions.IgnoreCase);
+        static readonly Regex IosPodTag = new Regex(@"<iosPod\b((?:[^>""]|""[^""]*"")*)>", RegexOptions.IgnoreCase);
 
         class Found { public string key, version, where; public int line; }
-        class AdapterEntry { public string name, android, ios; }
+        class AdapterEntry { public string name, android, ios, iosVersion; }
 
         // The studio's MAX adapter set: every listed adapter installed, IronSource gone, and any other adapter reported.
         // Android: Maven packages from every *Dependencies.xml (comments ignored), the resolved mainTemplate.gradle and adapter
@@ -293,6 +296,17 @@ namespace GenZ.TestSuit
             foreach (var e in required)
             {
                 var spec = Spec(e);
+                if (ios && spec == "-")
+                {
+                    sec.Add($"{e.name} adapter", CheckStatus.Info, "skipped on iOS",
+                        $"Not required on iOS (config integration.maxAdapters)" + (e.iosVersion.Length > 0 ? ": " + e.iosVersion : ""));
+                    continue;
+                }
+                if (ios && spec.Length == 0 && e.android.Length > 0)
+                {
+                    if (CheckCustomNetworkIos(sec, e)) listed++;
+                    continue;
+                }
                 if (spec.Length == 0)
                 {
                     sec.Add($"{e.name} adapter", CheckStatus.Warn, "not checked",
@@ -302,7 +316,13 @@ namespace GenZ.TestSuit
                 listed++;
                 var hits = found.Where(f => Matches(f, spec)).ToList();
                 var xmlHit = hits.FirstOrDefault(f => f.where.EndsWith(".xml"));
-                if (xmlHit != null)
+                int versionDiff = ios && xmlHit != null && VersionParts(e.iosVersion).Count > 0 ? CompareSdkVersions(xmlHit.version, e.iosVersion) : 0;
+                if (versionDiff != 0)
+                    sec.Add($"{e.name} adapter", versionDiff < 0 ? CheckStatus.Fail : CheckStatus.Warn, $"{xmlHit.version} ≠ {e.iosVersion}",
+                        $"{spec} is {(versionDiff < 0 ? "older" : "newer")} than {e.iosVersion}, the version in the studio's iOS set (config integration.maxAdapters). "
+                        + (versionDiff < 0 ? "Update the adapter in AppLovin → Integration Manager" : $"Go back to {e.iosVersion}, or raise it in the config if the studio moved to {xmlHit.version}"),
+                        xmlHit.where, xmlHit.line);
+                else if (xmlHit != null)
                     sec.Add($"{e.name} adapter", CheckStatus.Pass, xmlHit.version, $"{spec} in {xmlHit.where}", xmlHit.where, xmlHit.line);
                 else if (hits.Count > 0)
                 {
@@ -413,7 +433,8 @@ namespace GenZ.TestSuit
             return found;
         }
 
-        // '<Network>|<Android group:artifact>|<iOS pod>'; the iOS part is optional (old 2-part entries = Android only).
+        // '<Network>|<Android group:artifact>|<iOS pod>|<iOS version>'; the iOS parts are optional (old 2-part entries = Android only),
+        // and the pod '-' skips the network on iOS; the fourth part is then the reason shown.
         static List<AdapterEntry> ParseAdapters(string[] entries) =>
             (entries ?? new string[0]).Where(e => !string.IsNullOrWhiteSpace(e)).Select(e =>
             {
@@ -423,6 +444,7 @@ namespace GenZ.TestSuit
                     name = p[0].Trim(),
                     android = p.Length > 1 ? p[1].Trim() : "",
                     ios = p.Length > 2 ? p[2].Trim() : "",
+                    iosVersion = p.Length > 3 ? p[3].Trim() : "",
                 };
             }).ToList();
 
@@ -435,7 +457,7 @@ namespace GenZ.TestSuit
         static void CheckIosBuild(ReportSection sec, IntegrationSettings s)
         {
             CheckSkAdNetworkIds(sec, s);
-            CheckPodEmbed(sec);
+            CheckPodEmbed(sec, s);
 
             // Who shows the tracking prompt: game code, or MAX's own consent flow.
             string promptIn = null;
@@ -559,7 +581,7 @@ namespace GenZ.TestSuit
         // crashes at launch ("Library not loaded: @rpath/AppLovinSDK.framework"). GenZ Ads v1.4.2 adds a [PostProcessBuild] step that
         // writes them into the Podfile's Unity-iPhone target (AdsScripts-GenzAds/Editor/Build/AdjustSigSettingScript.cs). A version it
         // pins must equal the one the SDK's Dependencies.xml asks for, or pod install can't resolve both.
-        static void CheckPodEmbed(ReportSection sec)
+        static void CheckPodEmbed(ReportSection sec, IntegrationSettings s)
         {
             string file = null, code = null;
             foreach (var f in Directory.GetFiles("Assets", "*.cs", SearchOption.AllDirectories).Select(Norm))
@@ -580,6 +602,21 @@ namespace GenZ.TestSuit
             var pods = PodLine.Matches(code).Cast<Match>().ToList();
             sec.Add("Dynamic frameworks embedded", CheckStatus.Pass, string.Join(", ", pods.Select(p => p.Groups[1].Value).Distinct()),
                 $"{file} adds these pods to the Unity-iPhone target after each iOS build, so they're embedded in the app", file, LineAt(code, pods[0].Index));
+
+            // Every dynamic pod the installed adapters bring must be embedded; one whose adapter is gone is only extra weight.
+            var installed = FindIosPods();
+            foreach (var entry in (s.iosEmbeddedPods ?? new string[0]).Where(e => !string.IsNullOrWhiteSpace(e)))
+            {
+                var parts = entry.Split('|');
+                string pod = parts[0].Trim(), bringer = parts.Length > 1 ? parts[1].Trim() : pod;
+                bool used = installed.Any(f => f.key.Equals(bringer, StringComparison.OrdinalIgnoreCase));
+                bool embedded = pods.Any(p => p.Groups[1].Value.Equals(pod, StringComparison.OrdinalIgnoreCase));
+                if (used && !embedded)
+                    sec.Add($"Embedded · {pod}", CheckStatus.Fail, "missing", $"{bringer} is installed, but {file} doesn't add {pod} to the Unity-iPhone target: "
+                        + $"the app crashes at launch with \"Library not loaded: @rpath/{pod}.framework\". Add pod '{pod}' there", file, LineAt(code, pods[0].Index));
+                else if (!used && embedded)
+                    sec.Add($"Embedded · {pod}", CheckStatus.Warn, "not needed", $"{file} embeds {pod}, but {bringer} isn't installed: the app carries an SDK it doesn't use. Remove the line", file, LineAt(code, pods[0].Index));
+            }
 
             // Pinned versions vs. the versions the SDKs' Dependencies.xml files ask for.
             var wanted = new Dictionary<string, KeyValuePair<string, string>>(StringComparer.OrdinalIgnoreCase); // pod → (version, file)
@@ -704,21 +741,22 @@ namespace GenZ.TestSuit
 
         struct GaString { public string value; public int line; public string lineText; }
 
-        static void CheckGaAdFormats(TestReport report, IntegrationSettings s, string projectSettings)
+        static void CheckGaAdFormats(TestReport report, IntegrationSettings s, string projectSettings, bool ios)
         {
             var sec = report.Section(SectionGa, TestStage.Integration);
             var maxFile = FindFile("GAMaxIntegration.cs");
             var admobFile = FindFile("GAAdMobIntegration.cs");
 
             // Without the define, GameAnalytics compiles the integration out and gets no revenue from that network.
-            var defines = AndroidDefines(projectSettings);
+            var defines = PlatformDefines(projectSettings, ios);
+            string platform = ios ? "iOS" : "Android";
             foreach (var d in new[] { "gameanalytics_max_enabled", "gameanalytics_admob_enabled" })
             {
                 bool on = defines.Contains(d);
                 string net = d.Contains("max") ? "MAX" : "AdMob";
                 sec.Add("Define " + d, on ? CheckStatus.Pass : CheckStatus.Fail, on ? "set" : "missing",
-                    on ? "In the Android Scripting Define Symbols"
-                       : $"Not in the Android Scripting Define Symbols: GameAnalytics compiles out its {net} ad revenue code. Turn on {net} in GameAnalytics Settings → Ad Networks, or add the define");
+                    on ? $"In the {platform} Scripting Define Symbols"
+                       : $"Not in the {platform} Scripting Define Symbols: GameAnalytics compiles out its {net} ad revenue code. Turn on {net} in GameAnalytics Settings → Ad Networks, or add the define");
             }
 
             if (admobFile == null)
@@ -869,11 +907,11 @@ namespace GenZ.TestSuit
             return result;
         }
 
-        static HashSet<string> AndroidDefines(string projectSettings)
+        static HashSet<string> PlatformDefines(string projectSettings, bool ios)
         {
             var block = Regex.Match(projectSettings, @"scriptingDefineSymbols:[ \t]*\r?\n((?:[ \t]+\S[^\n]*\n?)*)");
-            var android = Regex.Match(block.Groups[1].Value, @"^\s*(?:Android|7):[ \t]*([^\r\n]*)", RegexOptions.Multiline);
-            return new HashSet<string>(android.Groups[1].Value.Split(';').Select(d => d.Trim()).Where(d => d.Length > 0));
+            var line = Regex.Match(block.Groups[1].Value, (ios ? @"^\s*(?:iPhone|iOS|4)" : @"^\s*(?:Android|7)") + @":[ \t]*([^\r\n]*)", RegexOptions.Multiline);
+            return new HashSet<string>(line.Groups[1].Value.Split(';').Select(d => d.Trim()).Where(d => d.Length > 0));
         }
 
         static string FindFile(string name) =>

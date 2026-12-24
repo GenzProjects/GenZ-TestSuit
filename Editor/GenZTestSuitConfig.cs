@@ -150,27 +150,27 @@ namespace GenZ.TestSuit
         [Tooltip("GameAnalytics ad revenue format strings '<Format>|<string>', used only when GAMaxIntegration.cs can't be read. "
                  + "Normally GAAdMobIntegration.cs is compared with the strings GAMaxIntegration.cs sends.")]
         public string[] gaAdFormatFallback = { "Interstitial|INTER", "Rewarded|REWARDED", "Banner|BANNER", "App Open|APP_OPEN" };
-        [Tooltip("AppLovin MAX adapters every game must have: '<Network>|<Android group:artifact>|<iOS pod>' (version ignored). "
-                 + "Android builds check the Maven package, iOS builds the CocoaPods pod (empty = not checked on iOS). A missing one fails. "
+        [Tooltip("AppLovin MAX adapters every game must have: '<Network>|<Android group:artifact>|<iOS pod>|<iOS version>'. "
+                 + "Android builds check the Maven package (version ignored). iOS builds check the CocoaPods pod: older than <iOS version> fails, newer warns. "
+                 + "iOS pod '-' = not used on iOS (the fourth part is then the reason shown); empty = a custom network, its own *Dependencies.xml is read. A missing one fails. "
                  + "Custom networks (AdSurge, Helix) come from their own *Dependencies.xml, not the Integration Manager.")]
         public string[] maxAdapters =
         {
-            "BidMachine|com.applovin.mediation:bidmachine-adapter|AppLovinMediationBidMachineAdapter",
-            "Bigo Ads|com.applovin.mediation:bigoads-adapter|AppLovinMediationBigoAdsAdapter",
-            "Pangle (ByteDance)|com.applovin.mediation:bytedance-adapter|AppLovinMediationByteDanceAdapter",
-            "Meta Audience Network (Facebook)|com.applovin.mediation:facebook-adapter|AppLovinMediationFacebookAdapter",
-            "DT Exchange (Fyber)|com.applovin.mediation:fyber-adapter|AppLovinMediationFyberAdapter",
-            "Google AdMob|com.applovin.mediation:google-adapter|AppLovinMediationGoogleAdapter",
-            "Google Ad Manager|com.applovin.mediation:google-ad-manager-adapter|AppLovinMediationGoogleAdManagerAdapter",
-            "InMobi|com.applovin.mediation:inmobi-adapter|AppLovinMediationInMobiAdapter",
-            "Mintegral|com.applovin.mediation:mintegral-adapter|AppLovinMediationMintegralAdapter",
-            "Smaato|com.applovin.mediation:smaato-adapter|AppLovinMediationSmaatoAdapter",
-            "Unity Ads|com.applovin.mediation:unityads-adapter|AppLovinMediationUnityAdsAdapter",
-            "Liftoff Monetize (Vungle)|com.applovin.mediation:vungle-adapter|AppLovinMediationVungleAdapter",
-            "Yandex|com.applovin.mediation:yandex-adapter|AppLovinMediationYandexAdapter",
-            "YSO Network|com.applovin.mediation:yso-network-adapter|AppLovinMediationYSONetworkAdapter",
-            "AdSurge (custom network)|com.adsurge.sdk:adapter-for-max|",
-            "Helix / Voodoo ADN (custom network)|io.adn:adn-applovin-adapter|",
+            "BidMachine|com.applovin.mediation:bidmachine-adapter|AppLovinMediationBidMachineAdapter|3.1.1.0.0",
+            "Bigo Ads|com.applovin.mediation:bigoads-adapter|AppLovinMediationBigoAdsAdapter|4.9.3.0",
+            "Pangle (ByteDance)|com.applovin.mediation:bytedance-adapter|AppLovinMediationByteDanceAdapter|6.3.1.1.0",
+            "Meta Audience Network (Facebook)|com.applovin.mediation:facebook-adapter|AppLovinMediationFacebookAdapter|6.20.1.0",
+            "DT Exchange (Fyber)|com.applovin.mediation:fyber-adapter|AppLovinMediationFyberAdapter|8.3.4.0",
+            "Google AdMob|com.applovin.mediation:google-adapter|AppLovinMediationGoogleAdapter|11.13.0.0",
+            "Google Ad Manager|com.applovin.mediation:google-ad-manager-adapter|AppLovinMediationGoogleAdManagerAdapter|11.13.0.0",
+            "InMobi|com.applovin.mediation:inmobi-adapter|AppLovinMediationInMobiAdapter|10.8.6.0",
+            "Mintegral|com.applovin.mediation:mintegral-adapter|AppLovinMediationMintegralAdapter|7.7.3.0.0",
+            "Unity Ads|com.applovin.mediation:unityads-adapter|AppLovinMediationUnityAdsAdapter|4.12.5.0",
+            "Liftoff Monetize (Vungle)|com.applovin.mediation:vungle-adapter|AppLovinMediationVungleAdapter|7.4.2.1",
+            "Yandex|com.applovin.mediation:yandex-adapter|AppLovinMediationYandexAdapter|7.5.0.3",
+            "YSO Network|com.applovin.mediation:yso-network-adapter|AppLovinMediationYSONetworkAdapter|1.1.31.1",
+            "AdSurge (custom network)|com.adsurge.sdk:adapter-for-max|-|Android only for now",
+            "Helix / Voodoo ADN (custom network)|io.adn:adn-applovin-adapter|-|its iOS adapter needs AppLovin MAX 8.6.6 or newer",
         };
         [Tooltip("Networks that must not be in the build: '<Network>|<Android group:artifact>|<iOS pod>'. An Android entry ending in ':' "
                  + "matches any package of that group. Also fails when a MaxSdk/Mediation/<Network> folder is still there.")]
@@ -191,6 +191,27 @@ namespace GenZ.TestSuit
         {
             "Helix / Voodoo ADN (custom network)|tskbem2b5g.skadnetwork",
         };
+        [Tooltip("iOS builds: the SDK versions the studio uses. '<SDK>|>=<version>' = that version or newer; '<SDK>|<version>' = that version "
+                 + "(older fails, newer warns). SDKs: Firebase, Adjust, EDM (External Dependency Manager), Google Mobile Ads, AppLovin MAX.")]
+        public string[] iosSdkVersions =
+        {
+            "Firebase|>=14.0.0", "Adjust|>=5.4.3", "EDM|1.2.190", "Google Mobile Ads|9.5.0", "AppLovin MAX|8.0.1",
+        };
+        [Tooltip("iOS builds: pods a *Dependencies.xml must list: '<file under Assets>|<pod>|<minimum version>'. Default: Adjust's on-device "
+                 + "measurement (ODM). An 'Adjust/…' pod must also be the same version as the Adjust SDK.")]
+        public string[] iosRequiredPods =
+        {
+            "Adjust/Native/Editor/Dependencies.xml|Adjust/AdjustGoogleOdm|5.4.3",
+            "Adjust/Native/Editor/Dependencies.xml|GoogleAdsOnDeviceConversion|2.0.0",
+        };
+        [Tooltip("iOS builds: dynamic frameworks the Podfile step must embed in the app target: '<pod>|<installed pod that brings it>'.")]
+        public string[] iosEmbeddedPods =
+        {
+            "AppLovinSDK", "InMobiSDK|AppLovinMediationInMobiAdapter", "YsoNetworkSDK|AppLovinMediationYSONetworkAdapter",
+            "OMSDK_Appodeal|AppLovinMediationBidMachineAdapter",
+        };
+        [Tooltip("iOS builds: lowest allowed Target minimum iOS Version. A higher minTargetSdk in any *Dependencies.xml wins. Empty = only those.")]
+        public string iosMinTarget = "15.0";
         [Tooltip("Hardware features the custom Android manifest (Assets/Plugins/Android/AndroidManifest.xml) must declare as optional: "
                  + "<uses-feature android:name=\"<name>\" android:required=\"false\" />, so Google Play doesn't hide the game from devices "
                  + "without them. Missing, or required true / not set (= true), fails. Android builds only.")]
@@ -610,7 +631,7 @@ namespace GenZ.TestSuit
         static SheetTab StoresTab() => new SheetTab("Stors", "405200962");
         public const string DefaultAdsObjectName = "ADs";
         /// <summary>Bump when defaults change; older config assets are upgraded on load (rules reset, scene kept).</summary>
-        const int CurrentVersion = 14; // v14: deepTest App Open row sets AdsManager.isPausedDuetoAd|AdMob.isPausedDuetoAd. v13: integration.skAdNetworkIds (Helix), integration.optionalUsesFeatures
+        const int CurrentVersion = 15; // v15: iOS SDK versions, required / embedded pods, iOS adapter versions (integration.ios*). v14: deepTest App Open row sets AdsManager.isPausedDuetoAd|AdMob.isPausedDuetoAd. v13: integration.skAdNetworkIds (Helix), integration.optionalUsesFeatures
 
         // Must default to 0: assets saved before this field existed deserialize with the initializer value.
         [HideInInspector] public int configVersion;

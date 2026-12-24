@@ -129,6 +129,10 @@ namespace GenZ.TestSuit
                 if (cfg.runIntegrationChecks)
                     CheckConsentManager(report.Section(SectionConsent, TestStage.Integration), scenes, opened, adsPkg.V133);
 
+                if (cfg.runIntegrationChecks && ios)
+                    CheckAttFirstScene(report.Section(SectionAttScene, TestStage.Integration), scenes, opened,
+                        GenZCodeChecks.AttPromptClasses(Model()), GenZCodeChecks.StartsSdkAtLaunch(Model()));
+
                 // Privacy policy and More Games links = the live store's links in the sheet. Scanned while the SDK scenes
                 // (and the first build scene the consent check may have opened) are open, so their buttons get Auto Correct.
                 if (cfg.runIdChecks && (cfg.storeLinks ?? new StoreLinkSettings()).enabled)
@@ -430,6 +434,48 @@ namespace GenZ.TestSuit
             if (brokenCalls == 0)
                 sec.Add("Button / event calls", CheckStatus.Pass, scene.name, "Every button and event the player can tap calls a method that exists"
                     + (hiddenCalls > 0 ? $" ({hiddenCalls} hidden leftover{(hiddenCalls > 1 ? "s" : "")} listed as info)" : ""));
+        }
+
+        const string SectionAttScene = "iOS tracking prompt (ATT) first, before every SDK";
+
+        // iOS: the script asking for tracking permission is active in the first build scene, and nothing active there starts an SDK by
+        // itself (its Awake / Start would run before the player answers). The code side is GenZCodeChecks.CheckAttFirst.
+        static void CheckAttFirstScene(ReportSection sec, List<Scene> scenes, List<Scene> opened, List<string> askers, List<string> starters)
+        {
+            var first = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).FirstOrDefault();
+            if (first == null || !System.IO.File.Exists(first)) { sec.Add("First scene", CheckStatus.Fail, "none", "No enabled scene in Build Settings"); return; }
+            if (askers.Count == 0) { sec.Add("Tracking prompt", CheckStatus.Info, "no script", "No script asks for Apple's tracking permission (see step 4, Startup order)"); return; }
+            var scene = SceneManager.GetSceneByPath(first);
+            if (!(scene.IsValid() && scene.isLoaded))
+            {
+                scene = EditorSceneManager.OpenScene(first, OpenSceneMode.Additive);
+                opened.Add(scene);
+            }
+
+            bool Runs(Component c) => c != null && c.gameObject.activeInHierarchy && (!(c is Behaviour b) || b.enabled);
+            var all = AllObjects(scene).SelectMany(g => g.GetComponents<Component>()).Where(c => c != null).ToList();
+            var asker = all.Where(c => askers.Contains(c.GetType().Name)).OrderByDescending(Runs).FirstOrDefault();
+            sec.Add("Tracking prompt in the first scene", asker != null && Runs(asker) ? CheckStatus.Pass : CheckStatus.Fail,
+                asker != null ? asker.GetType().Name : "not found",
+                asker == null ? $"{string.Join(" / ", askers)} asks for Apple's tracking permission but isn't in {first}, the first scene: the game and its SDKs start before the prompt"
+                : Runs(asker) ? $"{HierarchyPath(asker.transform)} is active in {first}"
+                : $"{HierarchyPath(asker.transform)} is inactive or disabled in {first}: the prompt isn't shown at launch");
+
+            int early = 0;
+            foreach (var c in all.Where(Runs))
+            {
+                var name = c.GetType().Name;
+                if (askers.Contains(name)) continue;
+                bool starts = starters.Contains(name) || name == "AppMetrica"
+                              || name == "Adjust" && new SerializedObject(c).FindProperty("startManually")?.boolValue == false;
+                if (!starts) continue;
+                early++;
+                sec.Add($"{HierarchyPath(c.transform)} ({name})", CheckStatus.Fail, "active at launch",
+                    $"Active in the first scene, so {name} starts its SDK before the player answers Apple's tracking prompt. Untick the object and let the script that asks "
+                    + "start it after the answer (GenZ Ads: ConsentManager's Analytical / Monetization Objects)");
+            }
+            if (early == 0)
+                sec.Add("No SDK active before the prompt", CheckStatus.Pass, scene.name, "Nothing active in the first scene starts an SDK (ads, UMP, Firebase, Adjust, AppMetrica, GameAnalytics) by itself");
         }
 
         /// <summary>The objects every ConsentManager in these scenes switches on (its Analytical and Monetization Objects).</summary>
