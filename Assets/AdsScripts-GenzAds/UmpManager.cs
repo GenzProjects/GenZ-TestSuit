@@ -1,12 +1,73 @@
+// GenzMonetization-v1.4.2
 using UnityEngine;
 using GoogleMobileAds.Api;
 using GoogleMobileAds.Ump.Api;
+using System.Collections;
 using System.Collections.Generic;
 
 public class UmpManager : MonoBehaviour
 {
     public bool isTestMode;
     public void Start()
+    {
+#if UNITY_IOS
+        // iOS: Apple's tracking prompt comes first (ConsentManager). Google's consent form only shows when tracking is allowed.
+        if (ConsentManager.AttPending) { StartCoroutine(StartAfterTrackingPrompt()); return; }
+        if (!TrackingAllowsUmp()) return;
+#endif
+        StartAfterWelcomeConsent();
+    }
+
+#if UNITY_IOS
+    IEnumerator StartAfterTrackingPrompt()
+    {
+        while (ConsentManager.AttPending) yield return null;
+        if (TrackingAllowsUmp()) StartAfterWelcomeConsent();
+    }
+
+    // PlayerPrefs "UMP": 1 = tracking allowed, 0 = not. Not saved (a game without ConsentManager) = UMP as usual.
+    static bool TrackingAllowsUmp()
+    {
+        if (!PlayerPrefs.HasKey(ConsentManager.AttKey) || PlayerPrefs.GetInt(ConsentManager.AttKey) == 1) return true;
+        GenZLog.Info("UMP", "init", "skipped: iOS tracking (ATT) not allowed");
+        return false;
+    }
+#endif
+
+    bool waitingForWelcomeConsent;
+
+    // Google's form waits until the user tapped Accept on the welcome screen (ConsentManager), so it never covers that
+    // screen and Firebase (started on Accept) is already starting when the form is closed.
+    void StartAfterWelcomeConsent()
+    {
+        if (FindObjectOfType<ConsentManager>() != null && !ConsentManager.ConsentGiven)
+        {
+            waitingForWelcomeConsent = true;
+            ConsentManager.ConsentAccepted += OnWelcomeConsentAccepted;
+            return;
+        }
+        RequestConsentInfo();
+    }
+
+    void OnWelcomeConsentAccepted()
+    {
+        StopWaitingForWelcomeConsent();
+        RequestConsentInfo();
+    }
+
+    void StopWaitingForWelcomeConsent()
+    {
+        if (!waitingForWelcomeConsent) return;
+        waitingForWelcomeConsent = false;
+        ConsentManager.ConsentAccepted -= OnWelcomeConsentAccepted;
+    }
+
+    void OnDestroy()
+    {
+        StopWaitingForWelcomeConsent();
+    }
+
+    void RequestConsentInfo()
     {
         var debugSettings = new ConsentDebugSettings
         {
@@ -86,46 +147,46 @@ public class UmpManager : MonoBehaviour
     char[] purposeConsentsDefault = new char[11];
 
     char ispersonlizd;
+    // Called from Google's native iOS/Android code. An exception thrown here is not caught by Unity: on iOS it ends
+    // the app. So nothing in here may throw (everything is guarded and the body is wrapped in try/catch).
     void OnDismissForm(FormError error)
     {
-        if (error != null)
+        try
         {
-            // Handle the error.
-            // UnityEngine.Debug.LogError("Form Show Error "+error.Message);
-            GenZLog.Fail("UMP", "form", "show failed: " + error.ErrorCode + " " + error.Message);
-            return;
-        }
-        Debug.Log("OnDismissForm");
-        GenZLog.Ok("UMP", "form", "dismissed, status=" + ConsentInformation.ConsentStatus);
-        // Debug.LogError(" 1 ");
-        string purposeConsents = ApplicationPreferences.GetString("IABTCF_PurposeConsents");
-        //Debug.LogError(" 2 purposeConsents.Length" + purposeConsents.Length);
-        int GdprApplies = ApplicationPreferences.GetInt("IABTCF_gdprApplies");
-        //Debug.LogError(" 3 " + purposeConsents + " 2 " + GdprApplies);
-        for (int i = 0; i < purposeConsentsDefault.Length; i++)
-        {
-            purposeConsentsDefault[i] = '0';
-        }
-        if (!string.IsNullOrEmpty(purposeConsents))
-        {
-            for (int i = 0; i < purposeConsents.Length; i++)
+            if (error != null)
             {
-                purposeConsentsDefault[i] = purposeConsents[i];//11111111
-                Debug.Log(purposeConsents[i]);
+                GenZLog.Fail("UMP", "form", "show failed: " + error.ErrorCode + " " + error.Message);
+                return;
             }
+            Debug.Log("OnDismissForm");
+            GenZLog.Ok("UMP", "form", "dismissed, status=" + ConsentInformation.ConsentStatus);
 
-            if (purposeConsents[0] == '1' && purposeConsents[1] == '1' && purposeConsents[2] == '1' && purposeConsents[3] == '1' && purposeConsents[6] == '1' && purposeConsents[8] == '1' && purposeConsents[9] == '1')
+            string purposeConsents = ApplicationPreferences.GetString("IABTCF_PurposeConsents");
+            for (int i = 0; i < purposeConsentsDefault.Length; i++)
+                purposeConsentsDefault[i] = '0';
+
+            if (!string.IsNullOrEmpty(purposeConsents))
             {
-                //personalized
-                ispersonlizd = '1';
+                // Copy only what fits in the 11-slot array.
+                for (int i = 0; i < purposeConsents.Length && i < purposeConsentsDefault.Length; i++)
+                    purposeConsentsDefault[i] = purposeConsents[i];
+
+                // Read from the padded copy: a consent string shorter than 10 characters reads as '0', not out of range.
+                char[] p = purposeConsentsDefault;
+                if (p[0] == '1' && p[1] == '1' && p[2] == '1' && p[3] == '1' && p[6] == '1' && p[8] == '1' && p[9] == '1')
+                    ispersonlizd = '1'; // personalized
+                else
+                    ispersonlizd = '0'; // non-personalized / limited
+
+                // Safe even when Firebase is not started yet: saved and applied once it is.
+                FirebaseManager.SaveConsentDetail(ispersonlizd);
             }
-            else if (purposeConsents[0] == '1' && purposeConsents[1] == '1' && purposeConsents[6] == '1' && purposeConsents[8] == '1' && purposeConsents[9] == '1')
-            {
-                //nonpersonalized
-                ispersonlizd = '0';
-            }
-            FirebaseManager.Instance.SendFirebaseConsentDetail(ispersonlizd);
         }
+        catch (System.Exception e)
+        {
+            Debug.LogError("UMP OnDismissForm failed: " + e);
+        }
+
         // Handle dismissal by reloading form.
         LoadForm();
     }

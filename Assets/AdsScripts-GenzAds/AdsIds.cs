@@ -1,4 +1,5 @@
-﻿
+﻿// GenzMonetization-v1.4.2
+
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -80,8 +81,4 @@ public class InAppKeys
     public ProductType Type;
     public bool removeads;
     public bool unLockAll;
-    public bool vip;
-    public bool solver;
-    public bool solver2;
-    public bool solver3;
 }

@@ -284,7 +284,7 @@ PlayerSettings:
   AndroidEnableTango: 0
   androidEnableBanner: 1
   androidUseLowAccuracyLocation: 0
-  androidUseCustomKeystore: 1
+  androidUseCustomKeystore: 0
   m_AndroidBanners:
   - width: 320
     height: 180
@@ -820,7 +820,7 @@ PlayerSettings:
   webWasm2023: 0
   webEnableSubmoduleStrippingCompatibility: 0
   scriptingDefineSymbols:
-    Android: DREAMTECK_SPLINES;gameanalytics_max_enabled;gameanalytics_admob_enabled;MOREMOUNTAINS_NICEVIBRATIONS
+    Android: DREAMTECK_SPLINES;gameanalytics_max_enabled;gameanalytics_admob_enabled;MOREMOUNTAINS_NICEVIBRATIONS;GENZ_DEEP_TEST
     Standalone: DREAMTECK_SPLINES;MOREMOUNTAINS_NICEVIBRATIONS
     iPhone: gameanalytics_max_enabled;gameanalytics_admob_enabled
   additionalCompilerArguments: {}

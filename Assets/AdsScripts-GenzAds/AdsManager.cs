@@ -1,4 +1,5 @@
-﻿using AdjustSdk;
+﻿// GenzMonetization-v1.4.2
+using AdjustSdk;
 using GameAnalyticsSDK;
 using GoogleMobileAds.Api;
 using System;
@@ -11,23 +12,14 @@ public class AdsManager : MonoBehaviour
     public static AdsManager instance = null;
 
     [SerializeField] private string maxSdkKey = "";
-#if UNITY_IPHONE || UNITY_IOS
-    //[SerializeField] string BannerAdUnitId_IOS = "";
-    [SerializeField] string InterstitialAdUnitId_IOS = "";
-    [SerializeField] string RewardedAdUnitId_IOS = "";
-    [Space(50)]
-#else
-    //[SerializeField] string BannerAdUnitId_Android = "";
-    [SerializeField] string InterstitialAdUnitId_Android = "";
-    [SerializeField] string RewardedAdUnitId_Android = "";
+    
+    [SerializeField] string InterstitialAdUnitId = "";
+    [SerializeField] string RewardedAdUnitId = "";
     [SerializeField] string BannerAdUnitId = "";
     [SerializeField] string MRecAdUnitId = "";
-
-#endif
+    
     [SerializeField] MaxSdkBase.BannerPosition bannerPosition;
-    //public static string BannerAdUnitId = "";
-    public static string InterstitialAdUnitId = "";
-    public static string RewardedAdUnitId = "";
+
     private int interRequestTime = 0;
     private int rewardRequestTime = 0;
 
@@ -85,16 +77,7 @@ public class AdsManager : MonoBehaviour
         if (PlayerPrefs.GetInt("MaxAdStop") == 1) return;
 
         //AdSettings.SetDataProcessingOptions(new string[] { "LDU" }, 1, 1000);
-#if UNITY_IPHONE || UNITY_IOS
-        BannerAdUnitId = BannerAdUnitId_IOS;
-        InterstitialAdUnitId = InterstitialAdUnitId_IOS;
-        RewardedAdUnitId = RewardedAdUnitId_IOS;
-        mrecAdUnitId = MRecAdUnitId_IOS;
-#else
-        //BannerAdUnitId = BannerAdUnitId_Android;
-        InterstitialAdUnitId = InterstitialAdUnitId_Android;
-        RewardedAdUnitId = RewardedAdUnitId_Android;
-#endif
+        
         MaxSdkCallbacks.OnSdkInitializedEvent += (MaxSdkBase.SdkConfiguration sdkConfiguration) =>
         {
             GenZLog.Result("MAX", "init", sdkConfiguration.IsSuccessfullyInitialized);
@@ -177,6 +160,10 @@ public class AdsManager : MonoBehaviour
     {
         Debug.Log("Max Interstitial ad loaded");
         interRequestTime = 0;
+        
+        // #if UNITY_IOS
+        // AudioSettings.Reset(AudioSettings.GetConfiguration());
+        // #endif
     }
     private void OnInterstitialLoadFailedEvent(string adUnitId, MaxSdkBase.ErrorInfo errorInfo)
     {
@@ -193,12 +180,14 @@ public class AdsManager : MonoBehaviour
         // interRequestTime += 1;
         Invoke(nameof(LoadInterstitial), 5f);
         Time.timeScale = 1;
+        AudioSourceStatePreserver.ResetAudio(); // iOS: bring game audio back after the ad
     }
     private void OnInterstitialHiddenEvent(string adUnitId, MaxSdkBase.AdInfo adInfo)
     {
-        Invoke("LoadInterstitial", 0.5f);
+        Invoke(nameof(LoadInterstitial), 0.5f);
         Time.timeScale = 1;
         AdsGapTimer.instance.ResetTimer();
+        AudioSourceStatePreserver.ResetAudio(); // iOS: bring game audio back after the ad
     }
 
     int currentCount = 0;
@@ -223,7 +212,7 @@ public class AdsManager : MonoBehaviour
         return isMaxInitialized && MaxSdk.IsRewardedAdReady(RewardedAdUnitId) && PlayerPrefs.GetInt("MaxAdStop") == 0;
     }
 
-    public void ShowInterstitial()
+    public void ShowInterstitial( string placement=null)
     {
         currentCount = PlayerPrefs.GetInt("AdmobCount", 0);
 
@@ -238,7 +227,7 @@ public class AdsManager : MonoBehaviour
 
             if (IsMaxInterstitialReady())
             {
-                AdMob._instance.isPausedDuetoAd = true;
+                AdsManager.instance.isPausedDuetoAd = true;
                 ShowMaxInterstitial();
                 interShowCount++;
 
@@ -249,7 +238,7 @@ public class AdsManager : MonoBehaviour
                 LoadInterstitial();
                 if (AdMob._instance.HasAdmobInterstialAvaible())
                 {
-                    AdMob._instance.isPausedDuetoAd = true;
+                    AdsManager.instance.isPausedDuetoAd = true;
                     AdMob._instance.ShowInterstialAd();
                     interShowCount++;
 
@@ -269,7 +258,7 @@ public class AdsManager : MonoBehaviour
     {
         if (AdMob._instance.HasAdmobInterstialAvaible())
         {
-            AdMob._instance.isPausedDuetoAd = true;
+            AdsManager.instance.isPausedDuetoAd = true;
             AdMob._instance.ShowInterstialAd();
             interShowCount++;
         }
@@ -278,7 +267,7 @@ public class AdsManager : MonoBehaviour
             GameAnalytics.NewAdEvent(GAAdAction.FailedShow, GAAdType.Interstitial, "ADMOB", "Interstitial");
             if (IsMaxInterstitialReady())
             {
-                AdMob._instance.isPausedDuetoAd = true;
+                AdsManager.instance.isPausedDuetoAd = true;
                 ShowMaxInterstitial();
                 interShowCount++;
             }
@@ -296,10 +285,17 @@ public class AdsManager : MonoBehaviour
     {
         if (PlayerPrefs.GetInt("MaxAdStop") == 1) return;
         
+        AudioSourceStatePreserver.Snapshot();
         MaxSdk.ShowInterstitial(InterstitialAdUnitId);
        
     }
 
+    public bool IsInterstatialAvailable()
+    {
+        if (IsMaxInterstitialReady() || AdMob._instance.HasAdmobInterstialAvaible())
+            return true;
+        return false;
+    }
 
     #endregion
 
@@ -350,6 +346,7 @@ public class AdsManager : MonoBehaviour
         Callback = null;
         
         Invoke(nameof(LoadRewardedAd), 3f);
+        AudioSourceStatePreserver.ResetAudio(); // iOS: bring game audio back after the ad
     }
 
     private void OnRewardedAdHiddenEvent(string adUnitId, MaxSdkBase.AdInfo adInfo)
@@ -357,19 +354,28 @@ public class AdsManager : MonoBehaviour
         Callback?.Invoke(false);
         Callback = null;
         LoadRewardedAd();
+        AudioSourceStatePreserver.ResetAudio(); // iOS: bring game audio back after the ad
     }
     private void OnRewardedAdDismissedEvent(string adUnitId)
     {
         LoadRewardedAd();
+        
+
     }
     private void OnRewardedAdReceivedRewardEvent(string adUnitId, MaxSdk.Reward reward, MaxSdkBase.AdInfo adInfo)
     {
         rewardRequestTime = 0;
+        Invoke(nameof(GrantRewardToUser), 0.25f);
         LoadRewardedAd();
-        _rewarded?.Invoke(); // a null callback would throw and skip the timer reset below
-
+        
         AdsGapTimer.instance.ResetTimer();
     }
+
+    void GrantRewardToUser()
+    {
+        _rewarded?.Invoke(); // a null callback would throw and skip the timer reset below
+    }
+
     public void ShowRewardedAd(Rewarded rewarded)
     {
             _rewarded = rewarded;
@@ -382,7 +388,8 @@ public class AdsManager : MonoBehaviour
 
             if (IsMaxRewardedReady())
             {
-                AdMob._instance.isPausedDuetoAd = true;
+                AdsManager.instance.isPausedDuetoAd = true;
+                AudioSourceStatePreserver.Snapshot();
                 MaxSdk.ShowRewardedAd(RewardedAdUnitId);
                 rewardedShowCount++;
 
@@ -394,12 +401,12 @@ public class AdsManager : MonoBehaviour
                 if (useSdkVendorSwitch == 0)
                 {
                     AdMob._instance.ShowRewardAd();
-                    AdMob._instance.isPausedDuetoAd = true;
+                    AdsManager.instance.isPausedDuetoAd = true;
                 }
                 else if (AdMob._instance.HasRewardedAvaiable())
                 {
                     AdMob._instance.ShowRewardAd();
-                    AdMob._instance.isPausedDuetoAd = true;
+                    AdsManager.instance.isPausedDuetoAd = true;
                     rewardedShowCount++;
                 }
                 else
@@ -417,7 +424,7 @@ public class AdsManager : MonoBehaviour
         if (AdMob._instance.HasRewardedAvaiable())
         {
             AdMob._instance.ShowRewardAd();
-            AdMob._instance.isPausedDuetoAd = true;
+            AdsManager.instance.isPausedDuetoAd = true;
             rewardedShowCount++;
         }
         else
@@ -425,7 +432,8 @@ public class AdsManager : MonoBehaviour
             GameAnalytics.NewAdEvent(GAAdAction.FailedShow, GAAdType.RewardedVideo, "ADMOB", "Rewarded");
             if (IsMaxRewardedReady())
             {
-                AdMob._instance.isPausedDuetoAd = true;
+                AdsManager.instance.isPausedDuetoAd = true;
+                AudioSourceStatePreserver.Snapshot();
                 MaxSdk.ShowRewardedAd(RewardedAdUnitId);
                 rewardedShowCount++;
             }
@@ -554,6 +562,7 @@ public class AdsManager : MonoBehaviour
     string _placementName = "";
 
     // ****************** Revenue Paid Events ***************************
+
     private void AdRevenuePaidEvent_Inter(string adUnitId, MaxSdkBase.AdInfo impressionData)
     {
        

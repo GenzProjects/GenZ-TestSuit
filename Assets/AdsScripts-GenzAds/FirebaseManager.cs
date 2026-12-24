@@ -1,4 +1,5 @@
-﻿using Firebase;
+﻿// GenzMonetization-v1.4.2
+using Firebase;
 using Firebase.Analytics;
 using Firebase.Extensions;
 using Firebase.RemoteConfig;
@@ -14,6 +15,19 @@ public class FirebaseManager : MonoBehaviour
 
 
     public static FirebaseManager Instance;
+    
+    
+    public static bool isDataFetch = false;
+    public static bool isFetchCompleted = false;
+    public static event Action<bool> OnRemoteDataFetch;
+    public static void NotifyRemoteDataFetch(bool success)
+    {
+        isDataFetch = success;
+        isFetchCompleted = true;
+        OnRemoteDataFetch?.Invoke(success);
+    }
+    
+    
     // Remote Config keys, defaults and values are in RemoteConfigManager (per game); this script is the same in every game.
 
     private void Awake()
@@ -38,25 +52,20 @@ public class FirebaseManager : MonoBehaviour
                 GenZLog.Result("Firebase", "init", _dependencyStatus == DependencyStatus.Available, _dependencyStatus.ToString());
                 if (_dependencyStatus == DependencyStatus.Available)
                 {
-                    StartCoroutine(delay());
+                    InitializeFirebase();
                 }
                 else
                 {
+                    NotifyRemoteDataFetch(false);
                     //Debug.LogError("Could not resolve all Firebase dependencies: " + _dependencyStatus);
                 }
             });
     }
-
-    IEnumerator delay()
-    {
-        yield return new WaitForSeconds(4f);
-        InitializeFirebase();
-    }
+    
 
     private void InitializeFirebase()
     {
-        try
-        {
+       
             //Debug.Log("Enabling data collection.");
             FirebaseAnalytics.SetAnalyticsCollectionEnabled(true);
 
@@ -70,6 +79,7 @@ public class FirebaseManager : MonoBehaviour
             // Set default session duration values.
             //  FirebaseAnalytics.SetSessionTimeoutDuration(new TimeSpan(0, 30, 0));
             _firebaseInitialized = true;
+            ApplyPendingConsent(); // consent chosen in Google's form before Firebase was ready
             var app = FirebaseApp.DefaultInstance;
             // Used before the first fetch and for keys missing from the console (RemoteConfigManager.Defaults).
             var defaults = RemoteConfigManager.Defaults();
@@ -80,11 +90,12 @@ public class FirebaseManager : MonoBehaviour
                     FetchDataAsync();
                 });
             
+            #if UNITY_ANDROID
             if (FirebaseMessagingManager.Instance != null)
                 FirebaseMessagingManager.Instance.InitializeFCM();
+            #endif
 
-        }
-        catch { }
+       
     }
     
     public void RefreshRemoteConfig()
@@ -124,11 +135,11 @@ public class FirebaseManager : MonoBehaviour
        
             if (fetchTask.IsCanceled)
             {
-                //Debug.Log("Fetch canceled.");
+                NotifyRemoteDataFetch(false);
             }
             else if (fetchTask.IsFaulted)
             {
-                //Debug.Log("Fetch encountered an error.");
+                NotifyRemoteDataFetch(false);
             }
             else if (fetchTask.IsCompleted)
             {
@@ -161,10 +172,12 @@ public class FirebaseManager : MonoBehaviour
                             //Debug.Log("Fetch throttled until " + info.ThrottledEndTime);
                             break;
                     }
+                    NotifyRemoteDataFetch(false);
                     break;
                 case Firebase.RemoteConfig.LastFetchStatus.Pending:
                     //Debug.Log("Latest Fetch call still pending.");
                     GenZLog.Info("RemoteConfig", "init", "fetch still pending");
+                    // Not finished: don't report it. A later fetch reports the result, or the waiting screen's timeout moves on.
                     break;
             }
       
@@ -173,23 +186,48 @@ public class FirebaseManager : MonoBehaviour
     #endregion
 
 
+    // PlayerPrefs key holding the consent choice ('1' personalized, '0' not) until Firebase can take it.
+    const string PendingConsentKey = "FirebasePendingConsent";
+
+    /// <summary>
+    /// Safe to call at any time, even before FirebaseManager exists or Firebase is initialized (e.g. Google's consent
+    /// form closed on the splash/welcome screen). The choice is saved and applied as soon as Firebase is ready.
+    /// </summary>
+    public static void SaveConsentDetail(char ad_Personalization)
+    {
+        PlayerPrefs.SetString(PendingConsentKey, ad_Personalization == '1' ? "1" : "0");
+        PlayerPrefs.Save();
+        if (Instance != null)
+            Instance.ApplyPendingConsent();
+    }
+
+    void ApplyPendingConsent()
+    {
+        if (!_firebaseInitialized || !PlayerPrefs.HasKey(PendingConsentKey)) return;
+        SendFirebaseConsentDetail(PlayerPrefs.GetString(PendingConsentKey) == "1" ? '1' : '0');
+        PlayerPrefs.DeleteKey(PendingConsentKey);
+        PlayerPrefs.Save();
+    }
+
     private ConsentStatus _consentStatus;
     Dictionary<ConsentType, ConsentStatus> consentdata = new Dictionary<ConsentType, ConsentStatus>();
     public void SendFirebaseConsentDetail(char ad_Personalization)
     {
-        _consentStatus = (ad_Personalization == '1') ? (ConsentStatus.Granted) : (ConsentStatus.Denied);
-        consentdata.Add(ConsentType.AnalyticsStorage, _consentStatus);
+        try
+        {
+            _consentStatus = (ad_Personalization == '1') ? (ConsentStatus.Granted) : (ConsentStatus.Denied);
+            // Indexer, not Add: Add throws "same key already added" the second time consent is sent.
+            consentdata[ConsentType.AnalyticsStorage] = _consentStatus;
+            consentdata[ConsentType.AdStorage] = _consentStatus;
+            consentdata[ConsentType.AdUserData] = _consentStatus;
+            consentdata[ConsentType.AdPersonalization] = _consentStatus;
 
-        _consentStatus = (ad_Personalization == '1') ? (ConsentStatus.Granted) : (ConsentStatus.Denied);
-        consentdata.Add(ConsentType.AdStorage, _consentStatus);
-
-        _consentStatus = (ad_Personalization == '1') ? (ConsentStatus.Granted) : (ConsentStatus.Denied);
-        consentdata.Add(ConsentType.AdUserData, _consentStatus);
-
-        _consentStatus = (ad_Personalization == '1') ? (ConsentStatus.Granted) : (ConsentStatus.Denied);
-        consentdata.Add(ConsentType.AdPersonalization, _consentStatus);
-
-        FirebaseAnalytics.SetConsent(consentdata);
+            FirebaseAnalytics.SetConsent(consentdata);
+        }
+        catch (Exception e)
+        {
+            Debug.LogError("Firebase SetConsent failed: " + e);
+        }
     }
 
     #region TaicheCodes

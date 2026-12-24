@@ -1,3 +1,4 @@
+// GenzMonetization-v1.4.2
 using AdjustSdk;
 using GameAnalyticsSDK;
 using GoogleMobileAds.Api;
@@ -80,7 +81,7 @@ public class AppOpen_Code : MonoBehaviour
 
     public void ShowAppOpenAdIfAvailable()
     {
-        if (!AdMob._instance.isPausedDuetoAd)
+        if (! AdsManager.instance.isPausedDuetoAd)
         {
             if (_ad == null || isShowingAd || !IsAppOpenAdTimedOut)
             {
@@ -91,12 +92,13 @@ public class AppOpen_Code : MonoBehaviour
 
                 return;
             }
+            AudioSourceStatePreserver.Snapshot();
             _ad.Show();
 
         }
         else
         {
-            AdMob._instance.isPausedDuetoAd = false;
+            AdsManager.instance.isPausedDuetoAd = false;
         }
     }
 
@@ -126,11 +128,13 @@ public class AppOpen_Code : MonoBehaviour
             // Set the ad to null to indicate that AppOpenAdManager no longer has another ad to show.
             _ad = null;
             isShowingAd = false;
+            AudioSourceStatePreserver.ResetAudio(); // iOS: bring game audio back after the ad
             LoadOpenApp();
         };
         // Raised when the ad failed to open full screen content.
         ad.OnAdFullScreenContentFailed += (AdError error) =>
         {
+            AudioSourceStatePreserver.ResetAudio(); // iOS: bring game audio back after the ad
 
             // Set the ad to null to indicate that AppOpenAdManager no longer has another ad to show.
             _ad = null;

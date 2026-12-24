@@ -1,8 +1,5 @@
 fileFormatVersion: 2
-guid: 531d860cac61f47d19e32f526470ae43
-labels:
-- al_max
-- al_max_export_path-MaxSdk/Mediation/IronSource/Editor
+guid: 03bf4febb8fa347bf938d0b45a157bae
 folderAsset: yes
 DefaultImporter:
   externalObjects: {}
