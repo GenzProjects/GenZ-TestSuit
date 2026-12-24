@@ -150,7 +150,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RemoteConfigManager
   taichi1DefaultRevenue: 0.1
-  taichi2DefaultImpressions: 30
+  taichi2DefaultImpressions: 60
 --- !u!114 &12817374
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -319,7 +319,7 @@ MonoBehaviour:
           m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
           m_IntArgument: 0
           m_FloatArgument: 0
-          m_StringArgument: https://www.mad1games.com/privacy-policy/
+          m_StringArgument: https://www.genzgamez.com/privacy-policy.html
           m_BoolArgument: 0
         m_CallState: 2
 --- !u!114 &97418764
@@ -1011,7 +1011,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: fd1cd63f76b6c6f4ca3b0f6228f552da, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  AppOpenId: ca-app-pub-9917171224118880/1815974775
+  AppOpenId: ca-app-pub-9917171224118880/8513580066
   screenOrientation: 1
 --- !u!114 &851040292
 MonoBehaviour:
@@ -1027,10 +1027,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   isPausedDuetoAd: 0
   maxSdkKey: RTBTCZ8AIR95WgA68ZT048wTn3IVHXE0TtQJK4n486yzzqHNiUxCxfLkJANThkPLEvF3dgxN8EP8Ze0a6iShXp
-  InterstitialAdUnitId: 638fc1b22690a05f
-  RewardedAdUnitId: b0eec59dd48bf2cf
-  BannerAdUnitId: 73ee47ba0ae71969
-  MRecAdUnitId: a5eeeacd2687d60b
+  InterstitialAdUnitId: d72dc1ef6875df3f
+  RewardedAdUnitId: 7cea8ecfacb9a46b
+  BannerAdUnitId: f1a31172c4244a0b
+  MRecAdUnitId: 24a70913a907641a
   bannerPosition: 7
   isBannerShowing: 0
   videWatchedFromMaxSdk: 1
@@ -1048,9 +1048,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   isTestIdOn: 0
-  bannerID: ca-app-pub-9917171224118880/8022290470
-  interstitialID: ca-app-pub-9917171224118880/6709208802
-  rewardID: ca-app-pub-9917171224118880/4353179211
+  bannerID: ca-app-pub-9917171224118880/7196628964
+  interstitialID: ca-app-pub-9917171224118880/2159819508
+  rewardID: ca-app-pub-9917171224118880/3153442178
   adPosition: 1
   callBackObject: {fileID: 0}
   _appOpen: {fileID: 851040291}
@@ -1208,7 +1208,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 11457290, guid: 1edb7f7d5ea68467097decc77664b28d, type: 3}
       propertyPath: ApiKey
-      value: 7d38a7b1-3c90-4f0e-a731-a041d3164896
+      value: 5ee7b0fa-e12c-4d21-8c81-df3535fcdb8a
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -1553,7 +1553,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 114179903453641630, guid: a3267720e82aa41c1a05ab29824902b4, type: 3}
       propertyPath: appToken
-      value: 1qgjzk0m3ou8
+      value: pyp1y7tr0oao
       objectReference: {fileID: 0}
     - target: {fileID: 114179903453641630, guid: a3267720e82aa41c1a05ab29824902b4, type: 3}
       propertyPath: logLevel
