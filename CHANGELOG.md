@@ -2,7 +2,8 @@
 
 The detailed history is in §10 of [Documentation~/GenZ-TestSuit.md](Documentation~/GenZ-TestSuit.md).
 
-## [1.4.2] - Unreleased
+## [1.4.2] - GenZ-TestSuit-v1.4.2 (2026-12-24)
+- **Matches GenZ Ads v1.4.2, Android and iOS versions.** One package for both: the active build target picks the checks. On iOS the window has the Editor tab only (the APK and Deep tabs need adb).
 - **iOS build target, new checks** (`Editor/GenZIosChecks.cs`, Config v15: existing configs upgrade, rules reset to the new defaults):
   - **iOS SDK versions** (step 2, `integration.iosSdkVersions`): Firebase 14.0.0 or newer, Adjust 5.4.3 or newer, EDM 1.2.190, Google Mobile Ads 9.5.0, AppLovin MAX 8.0.1. Older fails; newer than an exact version warns; two versions installed together fail.
   - **MAX adapter versions** (`integration.maxAdapters`, new fourth part `<iOS version>`): older than the studio's iOS set fails, newer warns. Pod `-` = skipped on iOS (info; the fourth part is the reason): AdSurge and Helix for now (Helix's iOS adapter needs MAX 8.6.6 or newer). Both are still required on Android. An empty pod = a custom network read from its own `*Dependencies.xml`.
