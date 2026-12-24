@@ -32,7 +32,11 @@ namespace Google.Android.AppBundle.Editor.Internal
         public static bool ProjectUsesBuiltInPad()
         {
             return EditorSupportsPad() && EditorUserBuildSettings.buildAppBundle &&
+#if UNITY_2023_1_OR_NEWER
                    (ProjectHasAndroidPacks() || PlayerSettings.Android.splitApplicationBinary);
+#else
+                   (ProjectHasAndroidPacks() || PlayerSettings.Android.useAPKExpansionFiles);
+#endif
         }
 
         /// <summary>

@@ -9,7 +9,6 @@ public class MaxSdkLogger
     /// <summary>
     /// Log debug messages.
     /// </summary>
-    [System.Diagnostics.Conditional("DEVELOPMENT")]
     public static void UserDebug(string message)
     {
         if (MaxSdk.DisableAllLogs) return;
@@ -22,7 +21,6 @@ public class MaxSdkLogger
     ///
     /// Verbose logging can be enabled by calling <see cref="MaxSdk.SetVerboseLogging"/> or via the Integration Manager for build time logs.
     /// </summary>
-    [System.Diagnostics.Conditional("DEVELOPMENT")]
     public static void D(string message)
     {
         if (MaxSdk.DisableAllLogs && !MaxSdk.IsVerboseLoggingEnabled()) return;
@@ -33,7 +31,6 @@ public class MaxSdkLogger
     /// <summary>
     /// Log warning messages.
     /// </summary>
-    [System.Diagnostics.Conditional("DEVELOPMENT")]
     public static void UserWarning(string message)
     {
         if (MaxSdk.DisableAllLogs) return;
@@ -46,7 +43,6 @@ public class MaxSdkLogger
     ///
     /// Verbose logging can be enabled by calling <see cref="MaxSdk.SetVerboseLogging"/> or via the Integration Manager for build time logs.
     /// </summary>
-    [System.Diagnostics.Conditional("DEVELOPMENT")]
     public static void W(string message)
     {
         if (MaxSdk.DisableAllLogs && !MaxSdk.IsVerboseLoggingEnabled()) return;
@@ -57,7 +53,6 @@ public class MaxSdkLogger
     /// <summary>
     /// Log error messages.
     /// </summary>
-    [System.Diagnostics.Conditional("DEVELOPMENT")]
     public static void UserError(string message)
     {
         if (MaxSdk.DisableAllLogs) return;
@@ -70,7 +65,6 @@ public class MaxSdkLogger
     ///
     /// Verbose logging can be enabled by calling <see cref="MaxSdk.SetVerboseLogging"/> or via the Integration Manager for build time logs.
     /// </summary>
-    [System.Diagnostics.Conditional("DEVELOPMENT")]
     public static void E(string message)
     {
         if (MaxSdk.DisableAllLogs && !MaxSdk.IsVerboseLoggingEnabled()) return;
@@ -81,7 +75,6 @@ public class MaxSdkLogger
     /// <summary>
     /// Log exceptions.
     /// </summary>
-    [System.Diagnostics.Conditional("DEVELOPMENT")]
     public static void LogException(Exception exception)
     {
         if (MaxSdk.DisableAllLogs) return;

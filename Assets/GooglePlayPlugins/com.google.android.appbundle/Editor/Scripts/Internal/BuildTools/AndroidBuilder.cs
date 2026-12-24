@@ -116,7 +116,11 @@ namespace Google.Android.AppBundle.Editor.Internal.BuildTools
                 buildToolLogger.DisplayOptOutDialog(message, "androidPackError");
             }
 
+#if UNITY_2023_1_OR_NEWER
             if (PlayerSettings.Android.splitApplicationBinary)
+#else
+            if (PlayerSettings.Android.useAPKExpansionFiles)
+#endif
             {
                 string messagePrefix;
                 if (BuiltInPadHelper.EditorSupportsPad())
@@ -137,7 +141,11 @@ namespace Google.Android.AppBundle.Editor.Internal.BuildTools
                     AssetDeliveryWindow.SeparateAssetsLabel);
                 if (buildToolLogger.DisplayActionableErrorDialog(message))
                 {
+#if UNITY_2023_1_OR_NEWER
                     PlayerSettings.Android.splitApplicationBinary = false;
+#else
+                    PlayerSettings.Android.useAPKExpansionFiles = false;
+#endif
                 }
 
                 return false;

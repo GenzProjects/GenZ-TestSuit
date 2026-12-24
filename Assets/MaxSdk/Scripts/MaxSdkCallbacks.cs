@@ -1508,7 +1508,22 @@ public static class MaxSdkCallbacks
         if (!CanInvokeEvent(evt)) return;
 
         MaxSdkLogger.UserDebug("Invoking event: " + eventName);
-        evt();
+        if (ShouldInvokeInBackground(keepInBackground))
+        {
+            try
+            {
+                evt();
+            }
+            catch (Exception exception)
+            {
+                MaxSdkLogger.UserError("Caught exception in publisher event: " + eventName + ", exception: " + exception);
+                MaxSdkLogger.LogException(exception);
+            }
+        }
+        else
+        {
+            MaxEventExecutor.ExecuteOnMainThread(evt, eventName);
+        }
     }
 
     private static void InvokeEvent<T>(Action<T> evt, T param, string eventName, bool keepInBackground)
@@ -1516,7 +1531,22 @@ public static class MaxSdkCallbacks
         if (!CanInvokeEvent(evt)) return;
 
         MaxSdkLogger.UserDebug("Invoking event: " + eventName + ". Param: " + param);
-        evt(param);
+        if (ShouldInvokeInBackground(keepInBackground))
+        {
+            try
+            {
+                evt(param);
+            }
+            catch (Exception exception)
+            {
+                MaxSdkLogger.UserError("Caught exception in publisher event: " + eventName + ", exception: " + exception);
+                MaxSdkLogger.LogException(exception);
+            }
+        }
+        else
+        {
+            MaxEventExecutor.ExecuteOnMainThread(() => evt(param), eventName);
+        }
     }
 
     private static void InvokeEvent<T1, T2>(Action<T1, T2> evt, T1 param1, T2 param2, string eventName, bool keepInBackground)
@@ -1524,7 +1554,22 @@ public static class MaxSdkCallbacks
         if (!CanInvokeEvent(evt)) return;
 
         MaxSdkLogger.UserDebug("Invoking event: " + eventName + ". Params: " + param1 + ", " + param2);
-        evt(param1, param2);
+        if (ShouldInvokeInBackground(keepInBackground))
+        {
+            try
+            {
+                evt(param1, param2);
+            }
+            catch (Exception exception)
+            {
+                MaxSdkLogger.UserError("Caught exception in publisher event: " + eventName + ", exception: " + exception);
+                MaxSdkLogger.LogException(exception);
+            }
+        }
+        else
+        {
+            MaxEventExecutor.ExecuteOnMainThread(() => evt(param1, param2), eventName);
+        }
     }
 
     private static void InvokeEvent<T1, T2, T3>(Action<T1, T2, T3> evt, T1 param1, T2 param2, T3 param3, string eventName, bool keepInBackground)
@@ -1532,7 +1577,22 @@ public static class MaxSdkCallbacks
         if (!CanInvokeEvent(evt)) return;
 
         MaxSdkLogger.UserDebug("Invoking event: " + eventName + ". Params: " + param1 + ", " + param2 + ", " + param3);
-        evt(param1, param2, param3);
+        if (ShouldInvokeInBackground(keepInBackground))
+        {
+            try
+            {
+                evt(param1, param2, param3);
+            }
+            catch (Exception exception)
+            {
+                MaxSdkLogger.UserError("Caught exception in publisher event: " + eventName + ", exception: " + exception);
+                MaxSdkLogger.LogException(exception);
+            }
+        }
+        else
+        {
+            MaxEventExecutor.ExecuteOnMainThread(() => evt(param1, param2, param3), eventName);
+        }
     }
 
     private static bool CanInvokeEvent(Delegate evt)
@@ -1546,6 +1606,11 @@ public static class MaxSdkCallbacks
         }
 
         return true;
+    }
+
+    private static bool ShouldInvokeInBackground(bool keepInBackground)
+    {
+        return MaxSdkBase.InvokeEventsOnUnityMainThread == null ? keepInBackground : !MaxSdkBase.InvokeEventsOnUnityMainThread.Value;
     }
 
     private static void LogSubscribedToEvent(string eventName)

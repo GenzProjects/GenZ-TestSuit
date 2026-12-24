@@ -124,7 +124,7 @@ public class AppMetrica : MonoBehaviour
 
     private void SetupMetrica()
     {
-        Logs = false;
+        Logs = true;
         YandexAppMetricaConfig configuration = new YandexAppMetricaConfig(ApiKey)
         {
             SessionTimeout = (int)SessionTimeoutSec,

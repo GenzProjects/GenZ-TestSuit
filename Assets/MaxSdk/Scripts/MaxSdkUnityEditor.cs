@@ -1343,8 +1343,7 @@ public class MaxSdkUnityEditor : MaxSdkBase
 
     private static void ExecuteWithDelay(float seconds, Action action)
     {
-        action();
-        //MaxEventExecutor.Instance.StartCoroutine(ExecuteAction(seconds, action));
+        MaxEventExecutor.Instance.StartCoroutine(ExecuteAction(seconds, action));
     }
 
     private static IEnumerator ExecuteAction(float seconds, Action action)

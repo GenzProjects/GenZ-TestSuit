@@ -1,5 +1,8 @@
 fileFormatVersion: 2
-guid: b144a347dc7ce4baa9493fd46ad8b401
+guid: 83e47aa65ef684577b34edb98b63a226
+labels:
+- al_max
+- al_max_export_path-MaxSdk/Mediation/Vungle
 folderAsset: yes
 DefaultImporter:
   externalObjects: {}

@@ -8,6 +8,6 @@
          </androidPackage>
     </androidPackages>
     <iosPods>
-        <iosPod name="AppLovinMediationBidMachineAdapter" version="3.1.2.0.0"/>
+        <iosPod name="AppLovinMediationBidMachineAdapter" version="3.1.1.0.0"/>
     </iosPods>
 </dependencies>

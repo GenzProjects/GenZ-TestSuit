@@ -446,7 +446,7 @@ public abstract class MaxSdkBase
             Credentials = MaxSdkUtils.GetDictionaryFromDictionary(networkResponseInfoDict, "credentials", new Dictionary<string, object>());
             IsBidding = MaxSdkUtils.GetBoolFromDictionary(networkResponseInfoDict, "isBidding");
             LatencyMillis = MaxSdkUtils.GetLongFromDictionary(networkResponseInfoDict, "latencyMillis");
-            AdLoadState = (MaxAdLoadState)MaxSdkUtils.GetIntFromDictionary(networkResponseInfoDict, "adLoadState");
+            AdLoadState = (MaxAdLoadState) MaxSdkUtils.GetIntFromDictionary(networkResponseInfoDict, "adLoadState");
 
             var errorInfoDict = MaxSdkUtils.GetDictionaryFromDictionary(networkResponseInfoDict, "error");
             Error = errorInfoDict != null ? new ErrorInfo(errorInfoDict) : null;
@@ -509,9 +509,9 @@ public abstract class MaxSdkBase
 
         public ErrorInfo(IDictionary<string, object> errorInfoDictionary)
         {
-            Code = (ErrorCode)MaxSdkUtils.GetIntFromDictionary(errorInfoDictionary, "errorCode", -1);
+            Code = (ErrorCode) MaxSdkUtils.GetIntFromDictionary(errorInfoDictionary, "errorCode", -1);
             Message = MaxSdkUtils.GetStringFromDictionary(errorInfoDictionary, "errorMessage", "");
-            MediatedNetworkErrorCode = MaxSdkUtils.GetIntFromDictionary(errorInfoDictionary, "mediatedNetworkErrorCode", (int)ErrorCode.Unspecified);
+            MediatedNetworkErrorCode = MaxSdkUtils.GetIntFromDictionary(errorInfoDictionary, "mediatedNetworkErrorCode", (int) ErrorCode.Unspecified);
             MediatedNetworkErrorMessage = MaxSdkUtils.GetStringFromDictionary(errorInfoDictionary, "mediatedNetworkErrorMessage", "");
             AdLoadFailureInfo = MaxSdkUtils.GetStringFromDictionary(errorInfoDictionary, "adLoadFailureInfo", "");
             WaterfallInfo = new WaterfallInfo(MaxSdkUtils.GetDictionaryFromDictionary(errorInfoDictionary, "waterfallInfo", new Dictionary<string, object>()));
@@ -594,7 +594,6 @@ public abstract class MaxSdkBase
     // Allocate the MaxEventExecutor singleton which handles pushing callbacks from the background to the main thread.
     protected static void InitializeEventExecutor()
     {
-        return;
         MaxEventExecutor.InitializeIfNeeded();
     }
 

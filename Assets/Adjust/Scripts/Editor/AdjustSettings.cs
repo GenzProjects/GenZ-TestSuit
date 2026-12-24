@@ -38,6 +38,8 @@ namespace AdjustSdk
         private string[] _iOSUniversalLinksDomains = new string[0];
         [SerializeField]
         private string[] androidUriSchemes = new string[0];
+        [SerializeField]
+        private string _androidCustomActivityName;
 
         public static AdjustSettings Instance
         {
@@ -56,35 +58,27 @@ namespace AdjustSdk
                     }
 
                     var assetPath = AssetDatabase.GUIDToAssetPath(guids[0]).Replace("AdjustSettings.cs", "AdjustSettings.asset");
-                    Debug.Log("READ PATH = " + assetPath);
                     // AdjustSettings.asset will be stored inside of the Adjust/Resources directory
                     if (assetPath.StartsWith("Assets"))
                     {
                         // plugin located in Assets directory
                         string rootDir = assetPath.Replace("/Adjust/Scripts/Editor/AdjustSettings.asset", "");
-                        Debug.Log("ROOT DIR = " + rootDir);
                         string adjustResourcesPath = Path.Combine(rootDir, "Adjust/Resources");
-                        Debug.Log("ADJUST RESOURCES DIR = " + adjustResourcesPath);
                         if (!Directory.Exists(adjustResourcesPath))
                         {
-                            Debug.Log("CREATING ADJUST RESOURCES DIR = " + adjustResourcesPath);
                             Directory.CreateDirectory(adjustResourcesPath);
                         }
                         assetPath = Path.Combine(rootDir, AdjustSettingsExportPath);
-                        Debug.Log("FINAL ASSET PATH = " + assetPath);
                     }
                     else
                     {
                         // plugin located in Packages folder
                         string adjustResourcesPath = Path.Combine("Assets", "Adjust/Resources");
-                        Debug.Log("ADJUST RESOURCES DIR = " + adjustResourcesPath);
                         if (!Directory.Exists(adjustResourcesPath))
                         {
-                            Debug.Log("CREATING ADJUST RESOURCES DIR = " + adjustResourcesPath);
                             Directory.CreateDirectory(adjustResourcesPath);
                         }
                         assetPath = Path.Combine("Assets", AdjustSettingsExportPath);
-                        Debug.Log("FINAL ASSET PATH = " + assetPath);
                     }
 
                     AssetDatabase.CreateAsset(instance, assetPath);
@@ -189,6 +183,12 @@ namespace AdjustSdk
         {
             get { return Instance.androidUriSchemes; }
             set { Instance.androidUriSchemes = value; }
+        }
+
+        public static string AndroidCustomActivityName
+        {
+            get { return Instance._androidCustomActivityName; }
+            set { Instance._androidCustomActivityName = value; }
         }
     }
 }

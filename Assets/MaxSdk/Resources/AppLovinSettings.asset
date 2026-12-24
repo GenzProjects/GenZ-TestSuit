@@ -14,9 +14,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   qualityServiceEnabled: 0
   sdkKey: RTBTCZ8AIR95WgA68ZT048wTn3IVHXE0TtQJK4n486yzzqHNiUxCxfLkJANThkPLEvF3dgxN8EP8Ze0a6iShXp
-  setAttributionReportEndpoint: 0
+  setAttributionReportEndpoint: 1
   addApsSkAdNetworkIds: 0
   customGradleVersionUrl: 
   customGradleToolsVersion: 
-  adMobAndroidAppId: ca-app-pub-9917171224118880~7068301454
-  adMobIosAppId: 
+  adMobAndroidAppId: 
+  adMobIosAppId: ca-app-pub-9917171224118880~5567895446

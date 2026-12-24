@@ -8,7 +8,7 @@ namespace AdjustSdk
 #if UNITY_ANDROID
     public class AdjustAndroid
     {
-        private const string sdkPrefix = "unity5.0.2";
+        private const string sdkPrefix = "unity5.4.3";
         private static bool isDeferredDeeplinkOpeningEnabled = true;
         private static AndroidJavaClass ajcAdjust = new AndroidJavaClass("com.adjust.sdk.Adjust");
         private static AndroidJavaObject ajoCurrentActivity = new AndroidJavaClass("com.unity3d.player.UnityPlayer").GetStatic<AndroidJavaObject>("currentActivity");
@@ -18,8 +18,7 @@ namespace AdjustSdk
         private static EventTrackingSucceededListener onEventTrackingSucceededListener;
         private static SessionTrackingFailedListener onSessionTrackingFailedListener;
         private static SessionTrackingSucceededListener onSessionTrackingSucceededListener;
-        private static VerificationResultListener onVerificationResultListener;
-        private static VerificationResultListener onVerifyAndTrackListener;
+
         private static DeeplinkResolutionListener onDeeplinkResolvedListener;
 
         public static void InitSdk(AdjustConfig adjustConfig)
@@ -30,254 +29,278 @@ namespace AdjustSdk
             //         new AndroidJavaClass("com.adjust.sdk.AdjustConfig").GetStatic<AndroidJavaObject>("ENVIRONMENT_PRODUCTION");
 
             // get environment variable
-            string ajoEnvironment = adjustConfig.Environment == AdjustEnvironment.Production ? "production" : "sandbox";
+            string environment = adjustConfig.Environment == AdjustEnvironment.Production ? "production" : "sandbox";
             
-            // create config object
-            AndroidJavaObject ajoAdjustConfig;
-
-            // check if suppress log level is supported
-            if (adjustConfig.AllowSuppressLogLevel != null)
+            using (AndroidJavaObject ajoAdjustConfig = adjustConfig.AllowSuppressLogLevel != null ?
+                new AndroidJavaObject("com.adjust.sdk.AdjustConfig", ajoCurrentActivity, adjustConfig.AppToken, environment, adjustConfig.AllowSuppressLogLevel) :
+                new AndroidJavaObject("com.adjust.sdk.AdjustConfig", ajoCurrentActivity, adjustConfig.AppToken, environment))
             {
-                ajoAdjustConfig = new AndroidJavaObject("com.adjust.sdk.AdjustConfig", ajoCurrentActivity, adjustConfig.AppToken, ajoEnvironment, adjustConfig.AllowSuppressLogLevel);
-            }
-            else
-            {
-                ajoAdjustConfig = new AndroidJavaObject("com.adjust.sdk.AdjustConfig", ajoCurrentActivity, adjustConfig.AppToken, ajoEnvironment);
-            }
-
-            // check if deferred deeplink should be launched by the SDK
-            if (adjustConfig.IsDeferredDeeplinkOpeningEnabled != null)
-            {
-                isDeferredDeeplinkOpeningEnabled = (bool)adjustConfig.IsDeferredDeeplinkOpeningEnabled;
-            }
-
-            // check log level
-            if (adjustConfig.LogLevel != null)
-            {
-                AndroidJavaObject ajoLogLevel;
-                if (adjustConfig.LogLevel.Value.ToUppercaseString().Equals("SUPPRESS"))
+                // check if deferred deeplink should be launched by the SDK
+                if (adjustConfig.IsDeferredDeeplinkOpeningEnabled != null)
                 {
-                    ajoLogLevel = new AndroidJavaClass("com.adjust.sdk.LogLevel").GetStatic<AndroidJavaObject>("SUPRESS");
-                }
-                else
-                {
-                    ajoLogLevel = new AndroidJavaClass("com.adjust.sdk.LogLevel").GetStatic<AndroidJavaObject>(adjustConfig.LogLevel.Value.ToUppercaseString());
+                    isDeferredDeeplinkOpeningEnabled = (bool)adjustConfig.IsDeferredDeeplinkOpeningEnabled;
                 }
 
-                if (ajoLogLevel != null)
+                // check log level
+                if (adjustConfig.LogLevel != null)
                 {
-                    ajoAdjustConfig.Call("setLogLevel", ajoLogLevel);
+                    AndroidJavaObject ajoLogLevel;
+                    if (adjustConfig.LogLevel.Value.ToUppercaseString().Equals("SUPPRESS"))
+                    {
+                        ajoLogLevel = new AndroidJavaClass("com.adjust.sdk.LogLevel").GetStatic<AndroidJavaObject>("SUPPRESS");
+                    }
+                    else
+                    {
+                        ajoLogLevel = new AndroidJavaClass("com.adjust.sdk.LogLevel").GetStatic<AndroidJavaObject>(adjustConfig.LogLevel.Value.ToUppercaseString());
+                    }
+
+                    if (ajoLogLevel != null)
+                    {
+                        ajoAdjustConfig.Call("setLogLevel", ajoLogLevel);
+                    }
                 }
-            }
 
-            // set Unity SDK prefix
-            ajoAdjustConfig.Call("setSdkPrefix", sdkPrefix);
+                // set Unity SDK prefix
+                ajoAdjustConfig.Call("setSdkPrefix", sdkPrefix);
 
-            // check read device IDs only once
-            if (adjustConfig.IsDeviceIdsReadingOnceEnabled != null)
-            {
-                if (adjustConfig.IsDeviceIdsReadingOnceEnabled == true)
+                // check read device IDs only once
+                if (adjustConfig.IsDeviceIdsReadingOnceEnabled != null)
                 {
-                    ajoAdjustConfig.Call("enableDeviceIdsReadingOnce");
+                    if (adjustConfig.IsDeviceIdsReadingOnceEnabled == true)
+                    {
+                        ajoAdjustConfig.Call("enableDeviceIdsReadingOnce");
+                    }
                 }
-            }
 
-            // check if COPPA compliance is enabled
-            if (adjustConfig.IsCoppaComplianceEnabled != null)
-            {
-                if (adjustConfig.IsCoppaComplianceEnabled == true)
+                // check if COPPA compliance is enabled
+                if (adjustConfig.IsCoppaComplianceEnabled != null)
                 {
-                    ajoAdjustConfig.Call("enableCoppaCompliance");
+                    if (adjustConfig.IsCoppaComplianceEnabled == true)
+                    {
+                        ajoAdjustConfig.Call("enableCoppaCompliance");
+                    }
                 }
-            }
 
-            // check if Play Store Kids compliance is enabled
-            if (adjustConfig.IsPlayStoreKidsComplianceEnabled != null)
-            {
-                if (adjustConfig.IsPlayStoreKidsComplianceEnabled == true)
+                // check if Play Store Kids compliance is enabled
+                if (adjustConfig.IsPlayStoreKidsComplianceEnabled != null)
                 {
-                    ajoAdjustConfig.Call("enablePlayStoreKidsCompliance");
+                    if (adjustConfig.IsPlayStoreKidsComplianceEnabled == true)
+                    {
+                        ajoAdjustConfig.Call("enablePlayStoreKidsCompliance");
+                    }
                 }
-            }
 
-            // check if user enabled sening in the background
-            if (adjustConfig.IsSendingInBackgroundEnabled != null)
-            {
-                if (adjustConfig.IsSendingInBackgroundEnabled == true)
+                // check if user enabled sening in the background
+                if (adjustConfig.IsSendingInBackgroundEnabled != null)
                 {
-                    ajoAdjustConfig.Call("enableSendingInBackground");
+                    if (adjustConfig.IsSendingInBackgroundEnabled == true)
+                    {
+                        ajoAdjustConfig.Call("enableSendingInBackground");
+                    }
                 }
-            }
 
-            // check if user wants to get cost data in attribution callback
-            if (adjustConfig.IsCostDataInAttributionEnabled != null)
-            {
-                if (adjustConfig.IsCostDataInAttributionEnabled == true)
+                // check if user wants to get cost data in attribution callback
+                if (adjustConfig.IsCostDataInAttributionEnabled != null)
                 {
-                    ajoAdjustConfig.Call("enableCostDataInAttribution");
+                    if (adjustConfig.IsCostDataInAttributionEnabled == true)
+                    {
+                        ajoAdjustConfig.Call("enableCostDataInAttribution");
+                    }
                 }
-            }
 
-            // check if user wants to run preinstall campaigns
-            if (adjustConfig.IsPreinstallTrackingEnabled != null)
-            {
-                if (adjustConfig.IsPreinstallTrackingEnabled == true)
+                // check if user wants to run preinstall campaigns
+                if (adjustConfig.IsPreinstallTrackingEnabled != null)
                 {
-                    ajoAdjustConfig.Call("enablePreinstallTracking");
+                    if (adjustConfig.IsPreinstallTrackingEnabled == true)
+                    {
+                        ajoAdjustConfig.Call("enablePreinstallTracking");
+                    }
                 }
-            }
 
-            // check if user has set custom preinstall file path
-            if (adjustConfig.PreinstallFilePath != null)
-            {
-                ajoAdjustConfig.Call("setPreinstallFilePath", adjustConfig.PreinstallFilePath);
-            }
-
-            // check if FB app ID has been set
-            if (adjustConfig.FbAppId != null)
-            {
-                ajoAdjustConfig.Call("setFbAppId", adjustConfig.FbAppId);
-            }
-
-            // check if user has set default tracker token
-            if (adjustConfig.DefaultTracker != null)
-            {
-                ajoAdjustConfig.Call("setDefaultTracker", adjustConfig.DefaultTracker);
-            }
-
-            // check if user has set external device identifier
-            if (adjustConfig.ExternalDeviceId != null)
-            {
-                ajoAdjustConfig.Call("setExternalDeviceId", adjustConfig.ExternalDeviceId);
-            }
-
-            // check if user has set max number of event deduplication IDs
-            if (adjustConfig.EventDeduplicationIdsMaxSize != null)
-            {
-                AndroidJavaObject ajoEventDeduplicationIdsMaxSize = new AndroidJavaObject("java.lang.Integer", adjustConfig.EventDeduplicationIdsMaxSize);
-                ajoAdjustConfig.Call("setEventDeduplicationIdsMaxSize", ajoEventDeduplicationIdsMaxSize);
-            }
-
-            // check if user has set custom URL strategy
-            if (adjustConfig.UrlStrategyDomains != null &&
-                adjustConfig.ShouldUseSubdomains != null &&
-                adjustConfig.IsDataResidency != null)
-            {
-                var ajoUrlStrategyDomains = new AndroidJavaObject("java.util.ArrayList");
-                foreach (string domain in adjustConfig.UrlStrategyDomains)
+                // check if first session delay has been enabled
+                if (adjustConfig.IsFirstSessionDelayEnabled != null)
                 {
-                    ajoUrlStrategyDomains.Call("add", domain);
+                    if (adjustConfig.IsFirstSessionDelayEnabled == true)
+                    {
+                        ajoAdjustConfig.Call("enableFirstSessionDelay");
+                    }
                 }
-                ajoAdjustConfig.Call("setUrlStrategy",
-                    ajoUrlStrategyDomains,
-                    adjustConfig.ShouldUseSubdomains,
-                    adjustConfig.IsDataResidency);
-            }
 
-            // check attribution changed delagate
-            if (adjustConfig.AttributionChangedDelegate != null)
-            {
-                onAttributionChangedListener = new AttributionChangedListener(adjustConfig.AttributionChangedDelegate);
-                ajoAdjustConfig.Call("setOnAttributionChangedListener", onAttributionChangedListener);
-            }
+                // check if user has set custom preinstall file path
+                if (adjustConfig.PreinstallFilePath != null)
+                {
+                    ajoAdjustConfig.Call("setPreinstallFilePath", adjustConfig.PreinstallFilePath);
+                }
 
-            // check event success delegate
-            if (adjustConfig.EventSuccessDelegate != null)
-            {
-                onEventTrackingSucceededListener = new EventTrackingSucceededListener(adjustConfig.EventSuccessDelegate);
-                ajoAdjustConfig.Call("setOnEventTrackingSucceededListener", onEventTrackingSucceededListener);
-            }
+                // check if FB app ID has been set
+                if (adjustConfig.FbAppId != null)
+                {
+                    ajoAdjustConfig.Call("setFbAppId", adjustConfig.FbAppId);
+                }
 
-            // check event failure delagate
-            if (adjustConfig.EventFailureDelegate != null)
-            {
-                onEventTrackingFailedListener = new EventTrackingFailedListener(adjustConfig.EventFailureDelegate);
-                ajoAdjustConfig.Call("setOnEventTrackingFailedListener", onEventTrackingFailedListener);
-            }
+                // check if user has set default tracker token
+                if (adjustConfig.DefaultTracker != null)
+                {
+                    ajoAdjustConfig.Call("setDefaultTracker", adjustConfig.DefaultTracker);
+                }
 
-            // check session success delegate
-            if (adjustConfig.SessionSuccessDelegate != null)
-            {
-                onSessionTrackingSucceededListener = new SessionTrackingSucceededListener(adjustConfig.SessionSuccessDelegate);
-                ajoAdjustConfig.Call("setOnSessionTrackingSucceededListener", onSessionTrackingSucceededListener);
-            }
+                // check if user has set external device identifier
+                if (adjustConfig.ExternalDeviceId != null)
+                {
+                    ajoAdjustConfig.Call("setExternalDeviceId", adjustConfig.ExternalDeviceId);
+                }
 
-            // check session failure delegate
-            if (adjustConfig.SessionFailureDelegate != null)
-            {
-                onSessionTrackingFailedListener = new SessionTrackingFailedListener(adjustConfig.SessionFailureDelegate);
-                ajoAdjustConfig.Call("setOnSessionTrackingFailedListener", onSessionTrackingFailedListener);
-            }
+                // check if user has set max number of event deduplication IDs
+                if (adjustConfig.EventDeduplicationIdsMaxSize != null)
+                {
+                    using (AndroidJavaObject ajoEventDeduplicationIdsMaxSize = new AndroidJavaObject("java.lang.Integer", adjustConfig.EventDeduplicationIdsMaxSize))
+                    {
+                        ajoAdjustConfig.Call("setEventDeduplicationIdsMaxSize", ajoEventDeduplicationIdsMaxSize);
+                    }
+                }
 
-            // check deferred deeplink delegate
-            if (adjustConfig.DeferredDeeplinkDelegate != null)
-            {
-                onDeferredDeeplinkListener = new DeferredDeeplinkListener(adjustConfig.DeferredDeeplinkDelegate);
-                ajoAdjustConfig.Call("setOnDeferredDeeplinkResponseListener", onDeferredDeeplinkListener);
-            }
+                // check if user has set custom URL strategy
+                if (adjustConfig.UrlStrategyDomains != null &&
+                    adjustConfig.ShouldUseSubdomains != null &&
+                    adjustConfig.IsDataResidency != null)
+                {
+                    using (var ajoUrlStrategyDomains = new AndroidJavaObject("java.util.ArrayList"))
+                    {
+                        foreach (string domain in adjustConfig.UrlStrategyDomains)
+                        {
+                            ajoUrlStrategyDomains.Call<bool>("add", domain);
+                        }
+                        ajoAdjustConfig.Call("setUrlStrategy",
+                            ajoUrlStrategyDomains,
+                            adjustConfig.ShouldUseSubdomains,
+                            adjustConfig.IsDataResidency);
+                        }
+                }
 
-            // initialise and start the SDK
-            ajcAdjust.CallStatic("initSdk", ajoAdjustConfig);
+                // check if custom store info has been set
+                if (adjustConfig.StoreInfo != null)
+                {
+                    if (adjustConfig.StoreInfo.StoreName != null)
+                    {
+                        using (AndroidJavaObject ajoAdjustStoreInfo = 
+                            new AndroidJavaObject("com.adjust.sdk.AdjustStoreInfo", adjustConfig.StoreInfo.StoreName))
+                        {
+                            if (adjustConfig.StoreInfo.StoreAppId != null)
+                            {
+                                ajoAdjustStoreInfo.Call("setStoreAppId", adjustConfig.StoreInfo.StoreAppId);
+                            }
+                            ajoAdjustConfig.Call("setStoreInfo", ajoAdjustStoreInfo);
+                        }
+                    }
+                }
+
+                // check attribution changed delagate
+                if (adjustConfig.AttributionChangedDelegate != null)
+                {
+                    onAttributionChangedListener = new AttributionChangedListener(adjustConfig.AttributionChangedDelegate);
+                    ajoAdjustConfig.Call("setOnAttributionChangedListener", onAttributionChangedListener);
+                }
+
+                // check event success delegate
+                if (adjustConfig.EventSuccessDelegate != null)
+                {
+                    onEventTrackingSucceededListener = new EventTrackingSucceededListener(adjustConfig.EventSuccessDelegate);
+                    ajoAdjustConfig.Call("setOnEventTrackingSucceededListener", onEventTrackingSucceededListener);
+                }
+
+                // check event failure delagate
+                if (adjustConfig.EventFailureDelegate != null)
+                {
+                    onEventTrackingFailedListener = new EventTrackingFailedListener(adjustConfig.EventFailureDelegate);
+                    ajoAdjustConfig.Call("setOnEventTrackingFailedListener", onEventTrackingFailedListener);
+                }
+
+                // check session success delegate
+                if (adjustConfig.SessionSuccessDelegate != null)
+                {
+                    onSessionTrackingSucceededListener = new SessionTrackingSucceededListener(adjustConfig.SessionSuccessDelegate);
+                    ajoAdjustConfig.Call("setOnSessionTrackingSucceededListener", onSessionTrackingSucceededListener);
+                }
+
+                // check session failure delegate
+                if (adjustConfig.SessionFailureDelegate != null)
+                {
+                    onSessionTrackingFailedListener = new SessionTrackingFailedListener(adjustConfig.SessionFailureDelegate);
+                    ajoAdjustConfig.Call("setOnSessionTrackingFailedListener", onSessionTrackingFailedListener);
+                }
+
+                // check deferred deeplink delegate
+                if (adjustConfig.DeferredDeeplinkDelegate != null)
+                {
+                    onDeferredDeeplinkListener = new DeferredDeeplinkListener(adjustConfig.DeferredDeeplinkDelegate);
+                    ajoAdjustConfig.Call("setOnDeferredDeeplinkResponseListener", onDeferredDeeplinkListener);
+                }
+
+                // initialise and start the SDK
+                ajcAdjust.CallStatic("initSdk", ajoAdjustConfig);
+            }
         }
 
         public static void TrackEvent(AdjustEvent adjustEvent)
         {
-            AndroidJavaObject ajoAdjustEvent = new AndroidJavaObject("com.adjust.sdk.AdjustEvent", adjustEvent.EventToken);
-
-            // check if user has set revenue for the event
-            if (adjustEvent.Revenue != null)
+            using (AndroidJavaObject ajoAdjustEvent =
+                new AndroidJavaObject("com.adjust.sdk.AdjustEvent", adjustEvent.EventToken))
             {
-                ajoAdjustEvent.Call("setRevenue", (double)adjustEvent.Revenue, adjustEvent.Currency);
-            }
-
-            // check if user has added any callback parameters to the event
-            if (adjustEvent.CallbackParameters != null)
-            {
-                for (int i = 0; i < adjustEvent.CallbackParameters.Count; i += 2)
+                // check if user has set revenue for the event
+                if (adjustEvent.Revenue != null)
                 {
-                    string key = adjustEvent.CallbackParameters[i];
-                    string value = adjustEvent.CallbackParameters[i + 1];
-                    ajoAdjustEvent.Call("addCallbackParameter", key, value);
+                    ajoAdjustEvent.Call("setRevenue", (double)adjustEvent.Revenue, adjustEvent.Currency);
                 }
-            }
 
-            // check if user has added any partner parameters to the event
-            if (adjustEvent.PartnerParameters != null)
-            {
-                for (int i = 0; i < adjustEvent.PartnerParameters.Count; i += 2)
+                // check if user has added any callback parameters to the event
+                if (adjustEvent.CallbackParameters != null)
                 {
-                    string key = adjustEvent.PartnerParameters[i];
-                    string value = adjustEvent.PartnerParameters[i + 1];
-                    ajoAdjustEvent.Call("addPartnerParameter", key, value);
+                    for (int i = 0; i < adjustEvent.CallbackParameters.Count; i += 2)
+                    {
+                        string key = adjustEvent.CallbackParameters[i];
+                        string value = adjustEvent.CallbackParameters[i + 1];
+                        ajoAdjustEvent.Call("addCallbackParameter", key, value);
+                    }
                 }
-            }
 
-            // check if user has set deduplication ID for the event
-            if (adjustEvent.DeduplicationId != null)
-            {
-                ajoAdjustEvent.Call("setDeduplicationId", adjustEvent.DeduplicationId);
-            }
+                // check if user has added any partner parameters to the event
+                if (adjustEvent.PartnerParameters != null)
+                {
+                    for (int i = 0; i < adjustEvent.PartnerParameters.Count; i += 2)
+                    {
+                        string key = adjustEvent.PartnerParameters[i];
+                        string value = adjustEvent.PartnerParameters[i + 1];
+                        ajoAdjustEvent.Call("addPartnerParameter", key, value);
+                    }
+                }
 
-            // check if user has added callback ID to the event
-            if (adjustEvent.CallbackId != null)
-            {
-                ajoAdjustEvent.Call("setCallbackId", adjustEvent.CallbackId);
-            }
+                // check if user has set deduplication ID for the event
+                if (adjustEvent.DeduplicationId != null)
+                {
+                    ajoAdjustEvent.Call("setDeduplicationId", adjustEvent.DeduplicationId);
+                }
 
-            // check if user has added product ID to the event
-            if (adjustEvent.ProductId != null)
-            {
-                ajoAdjustEvent.Call("setProductId", adjustEvent.ProductId);
-            }
+                // check if user has added callback ID to the event
+                if (adjustEvent.CallbackId != null)
+                {
+                    ajoAdjustEvent.Call("setCallbackId", adjustEvent.CallbackId);
+                }
 
-            // check if user has added purchase token to the event
-            if (adjustEvent.PurchaseToken != null)
-            {
-                ajoAdjustEvent.Call("setPurchaseToken", adjustEvent.PurchaseToken);
-            }
+                // check if user has added product ID to the event
+                if (adjustEvent.ProductId != null)
+                {
+                    ajoAdjustEvent.Call("setProductId", adjustEvent.ProductId);
+                }
 
-            // Track the event.
-            ajcAdjust.CallStatic("trackEvent", ajoAdjustEvent);
+                // check if user has added purchase token to the event
+                if (adjustEvent.PurchaseToken != null)
+                {
+                    ajoAdjustEvent.Call("setPurchaseToken", adjustEvent.PurchaseToken);
+                }
+
+                // track the event
+                ajcAdjust.CallStatic("trackEvent", ajoAdjustEvent);
+            }
         }
 
         public static void Enable()
@@ -386,154 +409,167 @@ namespace AdjustSdk
 
         public static void ProcessDeeplink(AdjustDeeplink deeplink) 
         {
-            AndroidJavaClass ajcUri = new AndroidJavaClass("android.net.Uri");
-            AndroidJavaObject ajoUri = ajcUri.CallStatic<AndroidJavaObject>("parse", deeplink.Deeplink);
-            AndroidJavaObject ajoAdjustDeeplink = new AndroidJavaObject("com.adjust.sdk.AdjustDeeplink", ajoUri);
-            ajcAdjust.CallStatic("processDeeplink", ajoAdjustDeeplink, ajoCurrentActivity);
+            using (AndroidJavaClass ajcUri = new AndroidJavaClass("android.net.Uri"))
+            using (AndroidJavaObject ajoUri = ajcUri.CallStatic<AndroidJavaObject>("parse", deeplink.Deeplink))
+            using (AndroidJavaObject ajoAdjustDeeplink = new AndroidJavaObject("com.adjust.sdk.AdjustDeeplink", ajoUri))
+            {
+                if (deeplink.Referrer != null)
+                {
+                    using (AndroidJavaObject ajoReferrer = ajcUri.CallStatic<AndroidJavaObject>("parse", deeplink.Referrer))
+                    {
+                        ajoAdjustDeeplink.Call("setReferrer", ajoReferrer);
+                    }
+                }
+
+                ajcAdjust.CallStatic("processDeeplink", ajoAdjustDeeplink, ajoCurrentActivity);
+            }
         }
 
         public static void TrackAdRevenue(AdjustAdRevenue adRevenue)
         {
-            AndroidJavaObject ajoAdjustAdRevenue = new AndroidJavaObject("com.adjust.sdk.AdjustAdRevenue", adRevenue.Source);
-
-            // check if user has set revenue
-            if (adRevenue.Revenue != null)
+            using (AndroidJavaObject ajoAdjustAdRevenue =
+                new AndroidJavaObject("com.adjust.sdk.AdjustAdRevenue", adRevenue.Source))
             {
-                AndroidJavaObject ajoRevenue = new AndroidJavaObject("java.lang.Double", adRevenue.Revenue);
-                ajoAdjustAdRevenue.Call("setRevenue", ajoRevenue, adRevenue.Currency);
-            }
-
-            // check if user has set ad impressions count
-            if (adRevenue.AdImpressionsCount != null)
-            {
-                AndroidJavaObject ajoAdImpressionsCount = new AndroidJavaObject("java.lang.Integer", adRevenue.AdImpressionsCount);
-                ajoAdjustAdRevenue.Call("setAdImpressionsCount", ajoAdImpressionsCount);
-            }
-
-            // check if user has set ad revenue network
-            if (adRevenue.AdRevenueNetwork != null)
-            {
-                ajoAdjustAdRevenue.Call("setAdRevenueNetwork", adRevenue.AdRevenueNetwork);
-            }
-
-            // check if user has set ad revenue unit
-            if (adRevenue.AdRevenueUnit != null)
-            {
-                ajoAdjustAdRevenue.Call("setAdRevenueUnit", adRevenue.AdRevenueUnit);
-            }
-
-            // check if user has set ad revenue placement
-            if (adRevenue.AdRevenuePlacement != null)
-            {
-                ajoAdjustAdRevenue.Call("setAdRevenuePlacement", adRevenue.AdRevenuePlacement);
-            }
-
-            // check if user has added any callback parameters
-            if (adRevenue.CallbackParameters != null)
-            {
-                for (int i = 0; i < adRevenue.CallbackParameters.Count; i += 2)
+                // check if user has set revenue
+                if (adRevenue.Revenue != null)
                 {
-                    string key = adRevenue.CallbackParameters[i];
-                    string value = adRevenue.CallbackParameters[i + 1];
-                    ajoAdjustAdRevenue.Call("addCallbackParameter", key, value);
+                    using (AndroidJavaObject ajoRevenue = new AndroidJavaObject("java.lang.Double", adRevenue.Revenue))
+                    {
+                        ajoAdjustAdRevenue.Call("setRevenue", ajoRevenue, adRevenue.Currency);
+                    }
                 }
-            }
 
-            // check if user has added any partner parameters
-            if (adRevenue.PartnerParameters != null)
-            {
-                for (int i = 0; i < adRevenue.PartnerParameters.Count; i += 2)
+                // check if user has set ad impressions count
+                if (adRevenue.AdImpressionsCount != null)
                 {
-                    string key = adRevenue.PartnerParameters[i];
-                    string value = adRevenue.PartnerParameters[i + 1];
-                    ajoAdjustAdRevenue.Call("addPartnerParameter", key, value);
+                    using (AndroidJavaObject ajoAdImpressionsCount =
+                        new AndroidJavaObject("java.lang.Integer", adRevenue.AdImpressionsCount))
+                    {
+                        ajoAdjustAdRevenue.Call("setAdImpressionsCount", ajoAdImpressionsCount);
+                    }
                 }
-            }
 
-            // track ad revenue.
-            ajcAdjust.CallStatic("trackAdRevenue", ajoAdjustAdRevenue);
+                // check if user has set ad revenue network
+                if (adRevenue.AdRevenueNetwork != null)
+                {
+                    ajoAdjustAdRevenue.Call("setAdRevenueNetwork", adRevenue.AdRevenueNetwork);
+                }
+
+                // check if user has set ad revenue unit
+                if (adRevenue.AdRevenueUnit != null)
+                {
+                    ajoAdjustAdRevenue.Call("setAdRevenueUnit", adRevenue.AdRevenueUnit);
+                }
+
+                // check if user has set ad revenue placement
+                if (adRevenue.AdRevenuePlacement != null)
+                {
+                    ajoAdjustAdRevenue.Call("setAdRevenuePlacement", adRevenue.AdRevenuePlacement);
+                }
+
+                // check if user has added any callback parameters
+                if (adRevenue.CallbackParameters != null)
+                {
+                    for (int i = 0; i < adRevenue.CallbackParameters.Count; i += 2)
+                    {
+                        string key = adRevenue.CallbackParameters[i];
+                        string value = adRevenue.CallbackParameters[i + 1];
+                        ajoAdjustAdRevenue.Call("addCallbackParameter", key, value);
+                    }
+                }
+
+                // check if user has added any partner parameters
+                if (adRevenue.PartnerParameters != null)
+                {
+                    for (int i = 0; i < adRevenue.PartnerParameters.Count; i += 2)
+                    {
+                        string key = adRevenue.PartnerParameters[i];
+                        string value = adRevenue.PartnerParameters[i + 1];
+                        ajoAdjustAdRevenue.Call("addPartnerParameter", key, value);
+                    }
+                }
+
+                // track ad revenue
+                ajcAdjust.CallStatic("trackAdRevenue", ajoAdjustAdRevenue);
+            }
         }
 
         public static void TrackPlayStoreSubscription(AdjustPlayStoreSubscription subscription)
         {
-            AndroidJavaObject ajoSubscription = new AndroidJavaObject("com.adjust.sdk.AdjustPlayStoreSubscription",
+            using (AndroidJavaObject ajoSubscription = new AndroidJavaObject(
+                "com.adjust.sdk.AdjustPlayStoreSubscription",
                 Convert.ToInt64(subscription.Price),
                 subscription.Currency,
                 subscription.ProductId,
                 subscription.OrderId,
                 subscription.Signature,
-                subscription.PurchaseToken);
-
-            // check if user has set purchase time for subscription
-            if (subscription.PurchaseTime != null)
+                subscription.PurchaseToken))
             {
-                ajoSubscription.Call("setPurchaseTime", Convert.ToInt64(subscription.PurchaseTime));
-            }
-
-            // check if user has added any callback parameters to the subscription
-            if (subscription.CallbackParameters != null)
-            {
-                for (int i = 0; i < subscription.CallbackParameters.Count; i += 2)
+                // check if user has set purchase time for subscription
+                if (subscription.PurchaseTime != null)
                 {
-                    string key = subscription.CallbackParameters[i];
-                    string value = subscription.CallbackParameters[i + 1];
-                    ajoSubscription.Call("addCallbackParameter", key, value);
+                    ajoSubscription.Call("setPurchaseTime", Convert.ToInt64(subscription.PurchaseTime));
                 }
-            }
 
-            // check if user has added any partner parameters to the subscription
-            if (subscription.PartnerParameters != null)
-            {
-                for (int i = 0; i < subscription.PartnerParameters.Count; i += 2)
+                // check if user has added any callback parameters to the subscription
+                if (subscription.CallbackParameters != null)
                 {
-                    string key = subscription.PartnerParameters[i];
-                    string value = subscription.PartnerParameters[i + 1];
-                    ajoSubscription.Call("addPartnerParameter", key, value);
+                    for (int i = 0; i < subscription.CallbackParameters.Count; i += 2)
+                    {
+                        string key = subscription.CallbackParameters[i];
+                        string value = subscription.CallbackParameters[i + 1];
+                        ajoSubscription.Call("addCallbackParameter", key, value);
+                    }
                 }
-            }
 
-            // track the subscription
-            ajcAdjust.CallStatic("trackPlayStoreSubscription", ajoSubscription);
+                // check if user has added any partner parameters to the subscription
+                if (subscription.PartnerParameters != null)
+                {
+                    for (int i = 0; i < subscription.PartnerParameters.Count; i += 2)
+                    {
+                        string key = subscription.PartnerParameters[i];
+                        string value = subscription.PartnerParameters[i + 1];
+                        ajoSubscription.Call("addPartnerParameter", key, value);
+                    }
+                }
+
+                // track the subscription
+                ajcAdjust.CallStatic("trackPlayStoreSubscription", ajoSubscription);
+            }
         }
 
         public static void TrackThirdPartySharing(AdjustThirdPartySharing thirdPartySharing)
         {
-            AndroidJavaObject ajoIsEnabled;
-            AndroidJavaObject ajoAdjustThirdPartySharing;
-            if (thirdPartySharing.IsEnabled != null)
+            using (var ajoAdjustThirdPartySharing = 
+                thirdPartySharing.IsEnabled != null
+                    ? new AndroidJavaObject("com.adjust.sdk.AdjustThirdPartySharing", 
+                        new AndroidJavaObject("java.lang.Boolean", thirdPartySharing.IsEnabled.Value))
+                    : new AndroidJavaObject("com.adjust.sdk.AdjustThirdPartySharing", (object)null))
             {
-                ajoIsEnabled = new AndroidJavaObject("java.lang.Boolean", thirdPartySharing.IsEnabled.Value);
-                ajoAdjustThirdPartySharing = new AndroidJavaObject("com.adjust.sdk.AdjustThirdPartySharing", ajoIsEnabled);
-            }
-            else
-            {
-                string[] parameters = null;
-                ajoAdjustThirdPartySharing = new AndroidJavaObject("com.adjust.sdk.AdjustThirdPartySharing", parameters);
-            }
-
-            if (thirdPartySharing.GranularOptions != null)
-            {
-                for (int i = 0; i < thirdPartySharing.GranularOptions.Count;)
+                if (thirdPartySharing.GranularOptions != null)
                 {
-                    string partnerName = thirdPartySharing.GranularOptions[i++];
-                    string key = thirdPartySharing.GranularOptions[i++];
-                    string value = thirdPartySharing.GranularOptions[i++];
-                    ajoAdjustThirdPartySharing.Call("addGranularOption", partnerName, key, value);
+                    for (int i = 0; i < thirdPartySharing.GranularOptions.Count;)
+                    {
+                        string partnerName = thirdPartySharing.GranularOptions[i++];
+                        string key = thirdPartySharing.GranularOptions[i++];
+                        string value = thirdPartySharing.GranularOptions[i++];
+                        ajoAdjustThirdPartySharing.Call("addGranularOption", partnerName, key, value);
+                    }
                 }
-            }
 
-            if (thirdPartySharing.PartnerSharingSettings != null)
-            {
-                for (int i = 0; i < thirdPartySharing.PartnerSharingSettings.Count;)
+                if (thirdPartySharing.PartnerSharingSettings != null)
                 {
-                    string partnerName = thirdPartySharing.PartnerSharingSettings[i++];
-                    string key = thirdPartySharing.PartnerSharingSettings[i++];
-                    string value = thirdPartySharing.PartnerSharingSettings[i++];
-                    ajoAdjustThirdPartySharing.Call("addPartnerSharingSetting", partnerName, key, bool.Parse(value));
+                    for (int i = 0; i < thirdPartySharing.PartnerSharingSettings.Count;)
+                    {
+                        string partnerName = thirdPartySharing.PartnerSharingSettings[i++];
+                        string key = thirdPartySharing.PartnerSharingSettings[i++];
+                        string value = thirdPartySharing.PartnerSharingSettings[i++];
+                        ajoAdjustThirdPartySharing.Call("addPartnerSharingSetting", partnerName, key, bool.Parse(value));
+                    }
                 }
-            }
 
-            ajcAdjust.CallStatic("trackThirdPartySharing", ajoAdjustThirdPartySharing);
+                ajcAdjust.CallStatic("trackThirdPartySharing", ajoAdjustThirdPartySharing);
+            }
         }
 
         public static void TrackMeasurementConsent(bool measurementConsent)
@@ -559,6 +595,38 @@ namespace AdjustSdk
             ajcAdjust.CallStatic("getAttribution", onAttributionReadProxy);
         }
 
+        public static void GetSdkVersion(Action<string> onSdkVersionRead) 
+        {
+            SdkVersionReadListener onSdkVersionReadProxy = new SdkVersionReadListener(onSdkVersionRead, sdkPrefix);
+            ajcAdjust.CallStatic("getSdkVersion", onSdkVersionReadProxy);
+        }
+
+        public static void GetLastDeeplink(Action<string> onLastDeeplinkRead) 
+        {
+            LastDeeplinkListener onLastDeeplinkReadProxy = new LastDeeplinkListener(onLastDeeplinkRead);
+            ajcAdjust.CallStatic("getLastDeeplink", ajoCurrentActivity, onLastDeeplinkReadProxy);
+        }
+
+        public static void EndFirstSessionDelay()
+        {
+            ajcAdjust.CallStatic("endFirstSessionDelay");
+        }
+
+        public static void EnableCoppaComplianceInDelay()
+        {
+            ajcAdjust.CallStatic("enableCoppaComplianceInDelay");
+        }
+
+        public static void DisableCoppaComplianceInDelay()
+        {
+            ajcAdjust.CallStatic("disableCoppaComplianceInDelay");
+        }
+
+        public static void SetExternalDeviceIdInDelay(string externalDeviceId)
+        {
+            ajcAdjust.CallStatic("setExternalDeviceIdInDelay", externalDeviceId);
+        }
+
         // android specific methods
         public static void GetGoogleAdId(Action<string> onDeviceIdsRead) 
         {
@@ -572,107 +640,123 @@ namespace AdjustSdk
             ajcAdjust.CallStatic("getAmazonAdId", ajoCurrentActivity, onAmazonAdIdReadProxy);
         }
 
-        public static void GetSdkVersion(Action<string> onSdkVersionRead) 
-        {
-            SdkVersionReadListener onSdkVersionReadProxy = new SdkVersionReadListener(onSdkVersionRead, sdkPrefix);
-            ajcAdjust.CallStatic("getSdkVersion", onSdkVersionReadProxy);
-        }
-
-        public static void GetLastDeeplink(Action<string> onLastDeeplinkRead) 
-        {
-            LastDeeplinkListener onLastDeeplinkReadProxy = new LastDeeplinkListener(onLastDeeplinkRead);
-            ajcAdjust.CallStatic("getLastDeeplink", ajoCurrentActivity, onLastDeeplinkReadProxy);
-        }
-
         public static void VerifyPlayStorePurchase(
             AdjustPlayStorePurchase purchase,
             Action<AdjustPurchaseVerificationResult> verificationInfoCallback)
         {
-            AndroidJavaObject ajoPurchase = new AndroidJavaObject("com.adjust.sdk.AdjustPlayStorePurchase",
+            VerificationResultListener verificationResultListener = new VerificationResultListener(verificationInfoCallback);
+            using (AndroidJavaObject ajoPurchase = new AndroidJavaObject("com.adjust.sdk.AdjustPlayStorePurchase",
                 purchase.ProductId,
-                purchase.PurchaseToken);
-            onVerificationResultListener = new VerificationResultListener(verificationInfoCallback);
-
-            ajcAdjust.CallStatic("verifyPlayStorePurchase", ajoPurchase, onVerificationResultListener);
+                purchase.PurchaseToken))
+            {
+                ajcAdjust.CallStatic("verifyPlayStorePurchase", ajoPurchase, verificationResultListener);
+            }
         }
 
         public static void ProcessAndResolveDeeplink(AdjustDeeplink deeplink, Action<string> resolvedLinkCallback)
         {
             onDeeplinkResolvedListener = new DeeplinkResolutionListener(resolvedLinkCallback);
-            AndroidJavaClass ajcUri = new AndroidJavaClass("android.net.Uri");
-            AndroidJavaObject ajoUri = ajcUri.CallStatic<AndroidJavaObject>("parse", deeplink.Deeplink);
-            AndroidJavaObject ajoAdjustDeeplink = new AndroidJavaObject("com.adjust.sdk.AdjustDeeplink", ajoUri);
-            ajcAdjust.CallStatic("processAndResolveDeeplink", ajoAdjustDeeplink, ajoCurrentActivity, onDeeplinkResolvedListener);
+            using (AndroidJavaClass ajcUri = new AndroidJavaClass("android.net.Uri"))
+            using (AndroidJavaObject ajoUri = ajcUri.CallStatic<AndroidJavaObject>("parse", deeplink.Deeplink))
+            using (AndroidJavaObject ajoAdjustDeeplink = new AndroidJavaObject("com.adjust.sdk.AdjustDeeplink", ajoUri))
+            {
+                if (deeplink.Referrer != null)
+                {
+                    using (AndroidJavaObject ajoReferrer = ajcUri.CallStatic<AndroidJavaObject>("parse", deeplink.Referrer))
+                    {
+                        ajoAdjustDeeplink.Call("setReferrer", ajoReferrer);
+                    }
+                }
+
+                ajcAdjust.CallStatic(
+                    "processAndResolveDeeplink",
+                    ajoAdjustDeeplink,
+                    ajoCurrentActivity,
+                    onDeeplinkResolvedListener);
+            }
         }
 
         public static void VerifyAndTrackPlayStorePurchase(
             AdjustEvent adjustEvent,
             Action<AdjustPurchaseVerificationResult> verificationInfoCallback)
         {
-            AndroidJavaObject ajoAdjustEvent = new AndroidJavaObject("com.adjust.sdk.AdjustEvent", adjustEvent.EventToken);
-
-            // check if user has set revenue for the event
-            if (adjustEvent.Revenue != null)
+            VerificationResultListener verifyAndTrackListener = new VerificationResultListener(verificationInfoCallback);
+            using (AndroidJavaObject ajoAdjustEvent =
+                new AndroidJavaObject("com.adjust.sdk.AdjustEvent", adjustEvent.EventToken))
             {
-                ajoAdjustEvent.Call("setRevenue", (double)adjustEvent.Revenue, adjustEvent.Currency);
-            }
-
-            // check if user has added any callback parameters to the event
-            if (adjustEvent.CallbackParameters != null)
-            {
-                for (int i = 0; i < adjustEvent.CallbackParameters.Count; i += 2)
+                // check if user has set revenue for the event
+                if (adjustEvent.Revenue != null)
                 {
-                    string key = adjustEvent.CallbackParameters[i];
-                    string value = adjustEvent.CallbackParameters[i + 1];
-                    ajoAdjustEvent.Call("addCallbackParameter", key, value);
+                    ajoAdjustEvent.Call("setRevenue", (double)adjustEvent.Revenue, adjustEvent.Currency);
                 }
-            }
 
-            // check if user has added any partner parameters to the event
-            if (adjustEvent.PartnerParameters != null)
-            {
-                for (int i = 0; i < adjustEvent.PartnerParameters.Count; i += 2)
+                // check if user has added any callback parameters to the event
+                if (adjustEvent.CallbackParameters != null)
                 {
-                    string key = adjustEvent.PartnerParameters[i];
-                    string value = adjustEvent.PartnerParameters[i + 1];
-                    ajoAdjustEvent.Call("addPartnerParameter", key, value);
+                    for (int i = 0; i < adjustEvent.CallbackParameters.Count; i += 2)
+                    {
+                        string key = adjustEvent.CallbackParameters[i];
+                        string value = adjustEvent.CallbackParameters[i + 1];
+                        ajoAdjustEvent.Call("addCallbackParameter", key, value);
+                    }
                 }
+
+                // check if user has added any partner parameters to the event
+                if (adjustEvent.PartnerParameters != null)
+                {
+                    for (int i = 0; i < adjustEvent.PartnerParameters.Count; i += 2)
+                    {
+                        string key = adjustEvent.PartnerParameters[i];
+                        string value = adjustEvent.PartnerParameters[i + 1];
+                        ajoAdjustEvent.Call("addPartnerParameter", key, value);
+                    }
+                }
+
+                // check if user has set deduplication ID for the event
+                if (adjustEvent.DeduplicationId != null)
+                {
+                    ajoAdjustEvent.Call("setDeduplicationId", adjustEvent.DeduplicationId);
+                }
+
+                // check if user has added callback ID to the event
+                if (adjustEvent.CallbackId != null)
+                {
+                    ajoAdjustEvent.Call("setCallbackId", adjustEvent.CallbackId);
+                }
+
+                // check if user has added product ID to the event
+                if (adjustEvent.ProductId != null)
+                {
+                    ajoAdjustEvent.Call("setProductId", adjustEvent.ProductId);
+                }
+
+                // check if user has added purchase token to the event
+                if (adjustEvent.PurchaseToken != null)
+                {
+                    ajoAdjustEvent.Call("setPurchaseToken", adjustEvent.PurchaseToken);
+                }
+
+                ajcAdjust.CallStatic("verifyAndTrackPlayStorePurchase", ajoAdjustEvent, verifyAndTrackListener);
             }
+        }
 
-            // check if user has set deduplication ID for the event
-            if (adjustEvent.DeduplicationId != null)
-            {
-                ajoAdjustEvent.Call("setDeduplicationId", adjustEvent.DeduplicationId);
-            }
+        public static void EnablePlayStoreKidsComplianceInDelay()
+        {
+            ajcAdjust.CallStatic("enablePlayStoreKidsComplianceInDelay");
+        }
 
-            // check if user has added callback ID to the event
-            if (adjustEvent.CallbackId != null)
-            {
-                ajoAdjustEvent.Call("setCallbackId", adjustEvent.CallbackId);
-            }
-
-            // check if user has added product ID to the event
-            if (adjustEvent.ProductId != null)
-            {
-                ajoAdjustEvent.Call("setProductId", adjustEvent.ProductId);
-            }
-
-            // check if user has added purchase token to the event
-            if (adjustEvent.PurchaseToken != null)
-            {
-                ajoAdjustEvent.Call("setPurchaseToken", adjustEvent.PurchaseToken);
-            }
-
-            onVerifyAndTrackListener = new VerificationResultListener(verificationInfoCallback);
-
-            ajcAdjust.CallStatic("verifyAndTrackPlayStorePurchase", ajoAdjustEvent, onVerifyAndTrackListener);
+        public static void DisablePlayStoreKidsComplianceInDelay()
+        {
+            ajcAdjust.CallStatic("disablePlayStoreKidsComplianceInDelay");
         }
 
         // used for testing only
         public static void SetTestOptions(Dictionary<string, string> testOptions)
         {
-            AndroidJavaObject ajoTestOptions = AdjustUtils.TestOptionsMap2AndroidJavaObject(testOptions, ajoCurrentActivity);
-            ajcAdjust.CallStatic("setTestOptions", ajoTestOptions);
+            using (AndroidJavaObject ajoTestOptions = AdjustUtils.TestOptionsMap2AndroidJavaObject(testOptions, ajoCurrentActivity))
+            {
+                ajcAdjust.CallStatic("setTestOptions", ajoTestOptions);
+            }
         }
 
         public static void OnResume(string testingArgument = null)
@@ -696,7 +780,8 @@ namespace AdjustSdk
         {
             private Action<AdjustAttribution> callback;
 
-            public AttributionChangedListener(Action<AdjustAttribution> pCallback) : base("com.adjust.sdk.OnAttributionChangedListener")
+            public AttributionChangedListener(Action<AdjustAttribution> pCallback) 
+                : base("com.adjust.sdk.OnAttributionChangedListener")
             {
                 this.callback = pCallback;
             }
@@ -710,46 +795,58 @@ namespace AdjustSdk
                     return;
                 }
 
-                if (ajoAttribution == null)
+                AdjustThreadDispatcher.RunOnMainThread(() =>
                 {
-                    this.callback(null);
-                    return;
-                }
+                    try
+                    {
+                        if (ajoAttribution == null)
+                        {
+                            if (callback != null)
+                            {
+                                callback.Invoke(null);
+                            }
+                            return;
+                        }
 
-                AdjustAttribution adjustAttribution = new AdjustAttribution();
-                adjustAttribution.TrackerName = ajoAttribution.Get<string>(AdjustUtils.KeyTrackerName) == "" ?
-                    null : ajoAttribution.Get<string>(AdjustUtils.KeyTrackerName);
-                adjustAttribution.TrackerToken = ajoAttribution.Get<string>(AdjustUtils.KeyTrackerToken) == "" ?
-                    null : ajoAttribution.Get<string>(AdjustUtils.KeyTrackerToken);
-                adjustAttribution.Network = ajoAttribution.Get<string>(AdjustUtils.KeyNetwork) == "" ?
-                    null : ajoAttribution.Get<string>(AdjustUtils.KeyNetwork);
-                adjustAttribution.Campaign = ajoAttribution.Get<string>(AdjustUtils.KeyCampaign) == "" ?
-                    null : ajoAttribution.Get<string>(AdjustUtils.KeyCampaign);
-                adjustAttribution.Adgroup = ajoAttribution.Get<string>(AdjustUtils.KeyAdgroup) == "" ?
-                    null : ajoAttribution.Get<string>(AdjustUtils.KeyAdgroup);
-                adjustAttribution.Creative = ajoAttribution.Get<string>(AdjustUtils.KeyCreative) == "" ?
-                    null : ajoAttribution.Get<string>(AdjustUtils.KeyCreative);
-                adjustAttribution.ClickLabel = ajoAttribution.Get<string>(AdjustUtils.KeyClickLabel) == "" ?
-                    null : ajoAttribution.Get<string>(AdjustUtils.KeyClickLabel);
-                adjustAttribution.CostType = ajoAttribution.Get<string>(AdjustUtils.KeyCostType) == "" ?
-                    null : ajoAttribution.Get<string>(AdjustUtils.KeyCostType);
-                AndroidJavaObject ajoCostAmount = ajoAttribution.Get<AndroidJavaObject>(AdjustUtils.KeyCostAmount) == null ?
-                    null : ajoAttribution.Get<AndroidJavaObject>(AdjustUtils.KeyCostAmount);
-                if (ajoCostAmount == null)
-                {
-                    adjustAttribution.CostAmount = null;
-                }
-                else
-                {
-                    double costAmount = ajoCostAmount.Call<double>("doubleValue");
-                    adjustAttribution.CostAmount = costAmount;
-                }
-                adjustAttribution.CostCurrency = ajoAttribution.Get<string>(AdjustUtils.KeyCostCurrency) == "" ?
-                    null : ajoAttribution.Get<string>(AdjustUtils.KeyCostCurrency);
-                adjustAttribution.FbInstallReferrer = ajoAttribution.Get<string>(AdjustUtils.KeyFbInstallReferrer) == "" ?
-                    null : ajoAttribution.Get<string>(AdjustUtils.KeyFbInstallReferrer);
+                        AdjustAttribution adjustAttribution = new AdjustAttribution
+                        {
+                            TrackerName = AdjustUtils.GetValueOrEmptyToNull(ajoAttribution.Get<string>(AdjustUtils.KeyTrackerName)),
+                            TrackerToken = AdjustUtils.GetValueOrEmptyToNull(ajoAttribution.Get<string>(AdjustUtils.KeyTrackerToken)),
+                            Network = AdjustUtils.GetValueOrEmptyToNull(ajoAttribution.Get<string>(AdjustUtils.KeyNetwork)),
+                            Campaign = AdjustUtils.GetValueOrEmptyToNull(ajoAttribution.Get<string>(AdjustUtils.KeyCampaign)),
+                            Adgroup = AdjustUtils.GetValueOrEmptyToNull(ajoAttribution.Get<string>(AdjustUtils.KeyAdgroup)),
+                            Creative = AdjustUtils.GetValueOrEmptyToNull(ajoAttribution.Get<string>(AdjustUtils.KeyCreative)),
+                            ClickLabel = AdjustUtils.GetValueOrEmptyToNull(ajoAttribution.Get<string>(AdjustUtils.KeyClickLabel)),
+                            CostType = AdjustUtils.GetValueOrEmptyToNull(ajoAttribution.Get<string>(AdjustUtils.KeyCostType)),
+                            CostCurrency = AdjustUtils.GetValueOrEmptyToNull(ajoAttribution.Get<string>(AdjustUtils.KeyCostCurrency)),
+                            FbInstallReferrer = AdjustUtils.GetValueOrEmptyToNull(ajoAttribution.Get<string>(AdjustUtils.KeyFbInstallReferrer))
+                        };
 
-                this.callback(adjustAttribution);
+                        using (AndroidJavaObject ajoCostAmount = ajoAttribution.Get<AndroidJavaObject>(AdjustUtils.KeyCostAmount))
+                        {
+                            adjustAttribution.CostAmount = ajoCostAmount != null ? ajoCostAmount.Call<double>("doubleValue") : (double?)null;
+                        }
+
+                        string jsonResponse = ajoAttribution.Get<string>(AdjustUtils.KeyJsonResponse);
+                        if (jsonResponse != null) {
+                            var jsonResponseNode = JSON.Parse(jsonResponse);
+                            if (jsonResponseNode != null && jsonResponseNode.AsObject != null)
+                            {
+                                adjustAttribution.JsonResponse = new Dictionary<string, object>();
+                                AdjustUtils.WriteJsonResponseDictionary(jsonResponseNode.AsObject, adjustAttribution.JsonResponse);
+                            }
+                        }
+
+                        if (callback != null)
+                        {
+                            callback.Invoke(adjustAttribution);
+                        }
+                    }
+                    catch (Exception)
+                    {
+                        // JSON response reading failed.
+                    }
+                });
             }
         }
 
@@ -757,7 +854,8 @@ namespace AdjustSdk
         {
             private Action<string> callback;
 
-            public DeferredDeeplinkListener(Action<string> pCallback) : base("com.adjust.sdk.OnDeferredDeeplinkResponseListener")
+            public DeferredDeeplinkListener(Action<string> pCallback) 
+                : base("com.adjust.sdk.OnDeferredDeeplinkResponseListener")
             {
                 this.callback = pCallback;
             }
@@ -771,8 +869,15 @@ namespace AdjustSdk
                     return isDeferredDeeplinkOpeningEnabled;
                 }
 
-                string strDeeplink = deeplink.Call<string>("toString");
-                callback(strDeeplink);
+                AdjustThreadDispatcher.RunOnMainThread(() =>
+                {
+                    string strDeeplink = deeplink != null ? deeplink.Call<string>("toString") : null;
+                    if (callback != null)
+                    {
+                        callback.Invoke(strDeeplink);
+                    }
+                });
+
                 return isDeferredDeeplinkOpeningEnabled;
             }
         }
@@ -795,38 +900,40 @@ namespace AdjustSdk
                     return;
                 }
 
-                if (eventSuccessData == null)
+                AdjustThreadDispatcher.RunOnMainThread(() =>
                 {
-                    this.callback(null);
-                    return;
-                }
+                    try
+                    {
+                        AdjustEventSuccess adjustEventSuccess = new AdjustEventSuccess
+                        {
+                            Adid = AdjustUtils.GetValueOrEmptyToNull(eventSuccessData.Get<string>(AdjustUtils.KeyAdid)),
+                            Message = AdjustUtils.GetValueOrEmptyToNull(eventSuccessData.Get<string>(AdjustUtils.KeyMessage)),
+                            Timestamp = AdjustUtils.GetValueOrEmptyToNull(eventSuccessData.Get<string>(AdjustUtils.KeyTimestamp)),
+                            EventToken = AdjustUtils.GetValueOrEmptyToNull(eventSuccessData.Get<string>(AdjustUtils.KeyEventToken)),
+                            CallbackId = AdjustUtils.GetValueOrEmptyToNull(eventSuccessData.Get<string>(AdjustUtils.KeyCallbackId))
+                        };
 
-                AdjustEventSuccess adjustEventSuccess = new AdjustEventSuccess();
-                adjustEventSuccess.Adid = eventSuccessData.Get<string>(AdjustUtils.KeyAdid) == "" ?
-                    null : eventSuccessData.Get<string>(AdjustUtils.KeyAdid);
-                adjustEventSuccess.Message = eventSuccessData.Get<string>(AdjustUtils.KeyMessage) == "" ?
-                    null : eventSuccessData.Get<string>(AdjustUtils.KeyMessage);
-                adjustEventSuccess.Timestamp = eventSuccessData.Get<string>(AdjustUtils.KeyTimestamp) == "" ?
-                    null : eventSuccessData.Get<string>(AdjustUtils.KeyTimestamp);
-                adjustEventSuccess.EventToken = eventSuccessData.Get<string>(AdjustUtils.KeyEventToken) == "" ?
-                    null : eventSuccessData.Get<string>(AdjustUtils.KeyEventToken);
-                adjustEventSuccess.CallbackId = eventSuccessData.Get<string>(AdjustUtils.KeyCallbackId) == "" ?
-                    null : eventSuccessData.Get<string>(AdjustUtils.KeyCallbackId);
+                        using (AndroidJavaObject ajoJsonResponse = eventSuccessData.Get<AndroidJavaObject>(AdjustUtils.KeyJsonResponse))
+                        {
+                            if (ajoJsonResponse != null)
+                            {
+                                string jsonResponseString = ajoJsonResponse.Call<string>("toString");
+                                adjustEventSuccess.BuildJsonResponseFromString(jsonResponseString);
+                            }
+                        }
 
-                try
-                {
-                    AndroidJavaObject ajoJsonResponse = eventSuccessData.Get<AndroidJavaObject>(AdjustUtils.KeyJsonResponse);
-                    string jsonResponseString = ajoJsonResponse.Call<string>("toString");
-                    adjustEventSuccess.BuildJsonResponseFromString(jsonResponseString);
-                }
-                catch (Exception)
-                {
-                    // JSON response reading failed.
-                    // Native Android SDK should send empty JSON object if none available as of v4.12.5.
-                    // Native Android SDK added special logic to send Unity friendly values as of v4.15.0.
-                }
-
-                this.callback(adjustEventSuccess);
+                        if (callback != null)
+                        {
+                            callback.Invoke(adjustEventSuccess);
+                        }
+                    }
+                    catch (Exception)
+                    {
+                        // JSON response reading failed.
+                        // Native Android SDK should send empty JSON object if none available as of v4.12.5.
+                        // Native Android SDK added special logic to send Unity friendly values as of v4.15.0.
+                    }
+                });
             }
         }
 
@@ -848,39 +955,41 @@ namespace AdjustSdk
                     return;
                 }
 
-                if (eventFailureData == null)
+                AdjustThreadDispatcher.RunOnMainThread(() =>
                 {
-                    this.callback(null);
-                    return;
-                }
+                    try
+                    {
+                        AdjustEventFailure adjustEventFailure = new AdjustEventFailure
+                        {
+                            Adid = AdjustUtils.GetValueOrEmptyToNull(eventFailureData.Get<string>(AdjustUtils.KeyAdid)),
+                            Message = AdjustUtils.GetValueOrEmptyToNull(eventFailureData.Get<string>(AdjustUtils.KeyMessage)),
+                            Timestamp = AdjustUtils.GetValueOrEmptyToNull(eventFailureData.Get<string>(AdjustUtils.KeyTimestamp)),
+                            EventToken = AdjustUtils.GetValueOrEmptyToNull(eventFailureData.Get<string>(AdjustUtils.KeyEventToken)),
+                            CallbackId = AdjustUtils.GetValueOrEmptyToNull(eventFailureData.Get<string>(AdjustUtils.KeyCallbackId)),
+                            WillRetry = eventFailureData.Get<bool>(AdjustUtils.KeyWillRetry)
+                        };
 
-                AdjustEventFailure adjustEventFailure = new AdjustEventFailure();
-                adjustEventFailure.Adid = eventFailureData.Get<string>(AdjustUtils.KeyAdid) == "" ?
-                    null : eventFailureData.Get<string>(AdjustUtils.KeyAdid);
-                adjustEventFailure.Message = eventFailureData.Get<string>(AdjustUtils.KeyMessage) == "" ?
-                    null : eventFailureData.Get<string>(AdjustUtils.KeyMessage);
-                adjustEventFailure.WillRetry = eventFailureData.Get<bool>(AdjustUtils.KeyWillRetry);
-                adjustEventFailure.Timestamp = eventFailureData.Get<string>(AdjustUtils.KeyTimestamp) == "" ?
-                    null : eventFailureData.Get<string>(AdjustUtils.KeyTimestamp);
-                adjustEventFailure.EventToken = eventFailureData.Get<string>(AdjustUtils.KeyEventToken) == "" ?
-                    null : eventFailureData.Get<string>(AdjustUtils.KeyEventToken);
-                adjustEventFailure.CallbackId = eventFailureData.Get<string>(AdjustUtils.KeyCallbackId) == "" ?
-                    null : eventFailureData.Get<string>(AdjustUtils.KeyCallbackId);
+                        using (AndroidJavaObject ajoJsonResponse = eventFailureData.Get<AndroidJavaObject>(AdjustUtils.KeyJsonResponse))
+                        {
+                            if (ajoJsonResponse != null)
+                            {
+                                string jsonResponseString = ajoJsonResponse.Call<string>("toString");
+                                adjustEventFailure.BuildJsonResponseFromString(jsonResponseString);
+                            }
+                        }
 
-                try
-                {
-                    AndroidJavaObject ajoJsonResponse = eventFailureData.Get<AndroidJavaObject>(AdjustUtils.KeyJsonResponse);
-                    string jsonResponseString = ajoJsonResponse.Call<string>("toString");
-                    adjustEventFailure.BuildJsonResponseFromString(jsonResponseString);
-                }
-                catch (Exception)
-                {
-                    // JSON response reading failed.
-                    // Native Android SDK should send empty JSON object if none available as of v4.12.5.
-                    // Native Android SDK added special logic to send Unity friendly values as of v4.15.0.
-                }
-                
-                this.callback(adjustEventFailure);
+                        if (callback != null)
+                        {
+                            callback.Invoke(adjustEventFailure);
+                        }
+                    }
+                    catch (Exception)
+                    {
+                        // JSON response reading failed.
+                        // Native Android SDK should send empty JSON object if none available as of v4.12.5.
+                        // Native Android SDK added special logic to send Unity friendly values as of v4.15.0.
+                    }
+                });
             }
         }
 
@@ -888,7 +997,8 @@ namespace AdjustSdk
         {
             private Action<AdjustSessionSuccess> callback;
 
-            public SessionTrackingSucceededListener(Action<AdjustSessionSuccess> pCallback) : base("com.adjust.sdk.OnSessionTrackingSucceededListener")
+            public SessionTrackingSucceededListener(Action<AdjustSessionSuccess> pCallback) 
+                : base("com.adjust.sdk.OnSessionTrackingSucceededListener")
             {
                 this.callback = pCallback;
             }
@@ -902,34 +1012,38 @@ namespace AdjustSdk
                     return;
                 }
 
-                if (sessionSuccessData == null)
+                AdjustThreadDispatcher.RunOnMainThread(() =>
                 {
-                    this.callback(null);
-                    return;
-                }
+                    try
+                    {
+                        AdjustSessionSuccess adjustSessionSuccess = new AdjustSessionSuccess
+                        {
+                            Adid = AdjustUtils.GetValueOrEmptyToNull(sessionSuccessData.Get<string>(AdjustUtils.KeyAdid)),
+                            Message = AdjustUtils.GetValueOrEmptyToNull(sessionSuccessData.Get<string>(AdjustUtils.KeyMessage)),
+                            Timestamp = AdjustUtils.GetValueOrEmptyToNull(sessionSuccessData.Get<string>(AdjustUtils.KeyTimestamp))
+                        };
 
-                AdjustSessionSuccess adjustSessionSuccess = new AdjustSessionSuccess();
-                adjustSessionSuccess.Adid = sessionSuccessData.Get<string>(AdjustUtils.KeyAdid) == "" ?
-                    null : sessionSuccessData.Get<string>(AdjustUtils.KeyAdid);
-                adjustSessionSuccess.Message = sessionSuccessData.Get<string>(AdjustUtils.KeyMessage) == "" ?
-                    null : sessionSuccessData.Get<string>(AdjustUtils.KeyMessage);
-                adjustSessionSuccess.Timestamp = sessionSuccessData.Get<string>(AdjustUtils.KeyTimestamp) == "" ?
-                    null : sessionSuccessData.Get<string>(AdjustUtils.KeyTimestamp);
+                        using (AndroidJavaObject ajoJsonResponse = sessionSuccessData.Get<AndroidJavaObject>(AdjustUtils.KeyJsonResponse))
+                        {
+                            if (ajoJsonResponse != null)
+                            {
+                                string jsonResponseString = ajoJsonResponse.Call<string>("toString");
+                                adjustSessionSuccess.BuildJsonResponseFromString(jsonResponseString);
+                            }
+                        }
 
-                try
-                {
-                    AndroidJavaObject ajoJsonResponse = sessionSuccessData.Get<AndroidJavaObject>(AdjustUtils.KeyJsonResponse);
-                    string jsonResponseString = ajoJsonResponse.Call<string>("toString");
-                    adjustSessionSuccess.BuildJsonResponseFromString(jsonResponseString);
-                }
-                catch (Exception)
-                {
-                    // JSON response reading failed.
-                    // Native Android SDK should send empty JSON object if none available as of v4.12.5.
-                    // Native Android SDK added special logic to send Unity friendly values as of v4.15.0.
-                }
-
-                this.callback(adjustSessionSuccess);
+                        if (callback != null)
+                        {
+                            callback.Invoke(adjustSessionSuccess);
+                        }
+                    }
+                    catch (Exception)
+                    {
+                        // JSON response reading failed.
+                        // Native Android SDK should send empty JSON object if none available as of v4.12.5.
+                        // Native Android SDK added special logic to send Unity friendly values as of v4.15.0.
+                    }
+                });
             }
         }
 
@@ -937,7 +1051,8 @@ namespace AdjustSdk
         {
             private Action<AdjustSessionFailure> callback;
 
-            public SessionTrackingFailedListener(Action<AdjustSessionFailure> pCallback) : base("com.adjust.sdk.OnSessionTrackingFailedListener")
+            public SessionTrackingFailedListener(Action<AdjustSessionFailure> pCallback) 
+                : base("com.adjust.sdk.OnSessionTrackingFailedListener")
             {
                 this.callback = pCallback;
             }
@@ -951,35 +1066,39 @@ namespace AdjustSdk
                     return;
                 }
 
-                if (sessionFailureData == null)
+                AdjustThreadDispatcher.RunOnMainThread(() =>
                 {
-                    this.callback(null);
-                    return;
-                }
+                    try
+                    {
+                        AdjustSessionFailure adjustSessionFailure = new AdjustSessionFailure
+                        {
+                            Adid = AdjustUtils.GetValueOrEmptyToNull(sessionFailureData.Get<string>(AdjustUtils.KeyAdid)),
+                            Message = AdjustUtils.GetValueOrEmptyToNull(sessionFailureData.Get<string>(AdjustUtils.KeyMessage)),
+                            Timestamp = AdjustUtils.GetValueOrEmptyToNull(sessionFailureData.Get<string>(AdjustUtils.KeyTimestamp)),
+                            WillRetry = sessionFailureData.Get<bool>(AdjustUtils.KeyWillRetry)
+                        };
 
-                AdjustSessionFailure adjustSessionFailure = new AdjustSessionFailure();
-                adjustSessionFailure.Adid = sessionFailureData.Get<string>(AdjustUtils.KeyAdid) == "" ?
-                    null : sessionFailureData.Get<string>(AdjustUtils.KeyAdid);
-                adjustSessionFailure.Message = sessionFailureData.Get<string>(AdjustUtils.KeyMessage) == "" ?
-                    null : sessionFailureData.Get<string>(AdjustUtils.KeyMessage);
-                adjustSessionFailure.WillRetry = sessionFailureData.Get<bool>(AdjustUtils.KeyWillRetry);
-                adjustSessionFailure.Timestamp = sessionFailureData.Get<string>(AdjustUtils.KeyTimestamp) == "" ?
-                    null : sessionFailureData.Get<string>(AdjustUtils.KeyTimestamp);
+                        using (AndroidJavaObject ajoJsonResponse = sessionFailureData.Get<AndroidJavaObject>(AdjustUtils.KeyJsonResponse))
+                        {
+                            if (ajoJsonResponse != null)
+                            {
+                                string jsonResponseString = ajoJsonResponse.Call<string>("toString");
+                                adjustSessionFailure.BuildJsonResponseFromString(jsonResponseString);
+                            }
+                        }
 
-                try
-                {
-                    AndroidJavaObject ajoJsonResponse = sessionFailureData.Get<AndroidJavaObject>(AdjustUtils.KeyJsonResponse);
-                    string jsonResponseString = ajoJsonResponse.Call<string>("toString");
-                    adjustSessionFailure.BuildJsonResponseFromString(jsonResponseString);
-                }
-                catch (Exception)
-                {
-                    // JSON response reading failed.
-                    // Native Android SDK should send empty JSON object if none available as of v4.12.5.
-                    // Native Android SDK added special logic to send Unity friendly values as of v4.15.0.
-                }
-
-                this.callback(adjustSessionFailure);
+                        if (callback != null)
+                        {
+                            callback.Invoke(adjustSessionFailure);
+                        }
+                    }
+                    catch (Exception)
+                    {
+                        // JSON response reading failed.
+                        // Native Android SDK should send empty JSON object if none available as of v4.12.5.
+                        // Native Android SDK added special logic to send Unity friendly values as of v4.15.0.
+                    }
+                });
             }
         }
 
@@ -987,7 +1106,8 @@ namespace AdjustSdk
         {
             private Action<string> callback;
 
-            public GoogleAdIdReadListener(Action<string> pCallback) : base("com.adjust.sdk.OnGoogleAdIdReadListener")
+            public GoogleAdIdReadListener(Action<string> pCallback) 
+                : base("com.adjust.sdk.OnGoogleAdIdReadListener")
             {
                 this.callback = pCallback;
             }
@@ -1001,7 +1121,13 @@ namespace AdjustSdk
                     return;
                 }
 
-                this.callback(adid);
+                AdjustThreadDispatcher.RunOnMainThread(() =>
+                {
+                    if (callback != null)
+                    {
+                        callback.Invoke(adid);
+                    }
+                });
             }
         }
 
@@ -1009,7 +1135,8 @@ namespace AdjustSdk
         {
             private Action<AdjustPurchaseVerificationResult> callback;
 
-            public VerificationResultListener(Action<AdjustPurchaseVerificationResult> pCallback) : base("com.adjust.sdk.OnPurchaseVerificationFinishedListener")
+            public VerificationResultListener(Action<AdjustPurchaseVerificationResult> pCallback) 
+                : base("com.adjust.sdk.OnPurchaseVerificationFinishedListener")
             {
                 this.callback = pCallback;
             }
@@ -1023,18 +1150,36 @@ namespace AdjustSdk
                     return;
                 }
 
-                if (ajoVerificationInfo == null)
+                AdjustThreadDispatcher.RunOnMainThread(() =>
                 {
-                    this.callback(null);
-                    return;
-                }
+                    try
+                    {
+                        if (ajoVerificationInfo == null)
+                        {
+                            if (callback != null)
+                            {
+                                callback.Invoke(null);
+                            }
+                            return;
+                        }
 
-                AdjustPurchaseVerificationResult purchaseVerificationResult = new AdjustPurchaseVerificationResult();
-                purchaseVerificationResult.VerificationStatus = ajoVerificationInfo.Get<string>(AdjustUtils.KeyVerificationStatus);
-                purchaseVerificationResult.Code = ajoVerificationInfo.Get<int>(AdjustUtils.KeyCode);
-                purchaseVerificationResult.Message = ajoVerificationInfo.Get<string>(AdjustUtils.KeyMessage);
+                        AdjustPurchaseVerificationResult purchaseVerificationResult = new AdjustPurchaseVerificationResult
+                        {
+                            VerificationStatus = ajoVerificationInfo.Get<string>(AdjustUtils.KeyVerificationStatus),
+                            Code = ajoVerificationInfo.Get<int>(AdjustUtils.KeyCode),
+                            Message = AdjustUtils.GetValueOrEmptyToNull(ajoVerificationInfo.Get<string>(AdjustUtils.KeyMessage))
+                        };
 
-                this.callback(purchaseVerificationResult);
+                        if (callback != null)
+                        {
+                            callback.Invoke(purchaseVerificationResult);
+                        }
+                    }
+                    catch (Exception)
+                    {
+                        // Handle potential errors during the verification process
+                    }
+                });
             }
         }
 
@@ -1042,7 +1187,8 @@ namespace AdjustSdk
         {
             private Action<string> callback;
 
-            public DeeplinkResolutionListener(Action<string> pCallback) : base("com.adjust.sdk.OnDeeplinkResolvedListener")
+            public DeeplinkResolutionListener(Action<string> pCallback) 
+                : base("com.adjust.sdk.OnDeeplinkResolvedListener")
             {
                 this.callback = pCallback;
             }
@@ -1056,7 +1202,13 @@ namespace AdjustSdk
                     return;
                 }
 
-                this.callback(resolvedLink);
+                AdjustThreadDispatcher.RunOnMainThread(() =>
+                {
+                    if (callback != null)
+                    {
+                        callback.Invoke(resolvedLink);
+                    }
+                });
             }
         }
 
@@ -1064,7 +1216,8 @@ namespace AdjustSdk
         {
             private Action<string> callback;
 
-            public AdidReadListener(Action<string> pCallback) : base("com.adjust.sdk.OnAdidReadListener")
+            public AdidReadListener(Action<string> pCallback) 
+                : base("com.adjust.sdk.OnAdidReadListener")
             {
                 this.callback = pCallback;
             }
@@ -1078,7 +1231,13 @@ namespace AdjustSdk
                     return;
                 }
 
-                this.callback(adid);
+                AdjustThreadDispatcher.RunOnMainThread(() =>
+                {
+                    if (callback != null)
+                    {
+                        callback.Invoke(adid);
+                    }
+                });
             }
         }
 
@@ -1086,7 +1245,8 @@ namespace AdjustSdk
         {
             private Action<AdjustAttribution> callback;
 
-            public AttributionReadListener(Action<AdjustAttribution> pCallback) : base("com.adjust.sdk.OnAttributionReadListener")
+            public AttributionReadListener(Action<AdjustAttribution> pCallback) 
+                : base("com.adjust.sdk.OnAttributionReadListener")
             {
                 this.callback = pCallback;
             }
@@ -1100,46 +1260,58 @@ namespace AdjustSdk
                     return;
                 }
 
-                if (ajoAttribution == null)
+                AdjustThreadDispatcher.RunOnMainThread(() =>
                 {
-                    this.callback(null);
-                    return;
-                }
+                    try
+                    {
+                        if (ajoAttribution == null)
+                        {
+                            if (callback != null)
+                            {
+                                callback.Invoke(null);
+                            }
+                            return;
+                        }
 
-                AdjustAttribution adjustAttribution = new AdjustAttribution();
-                adjustAttribution.TrackerName = ajoAttribution.Get<string>(AdjustUtils.KeyTrackerName) == "" ?
-                    null : ajoAttribution.Get<string>(AdjustUtils.KeyTrackerName);
-                adjustAttribution.TrackerToken = ajoAttribution.Get<string>(AdjustUtils.KeyTrackerToken) == "" ?
-                    null : ajoAttribution.Get<string>(AdjustUtils.KeyTrackerToken);
-                adjustAttribution.Network = ajoAttribution.Get<string>(AdjustUtils.KeyNetwork) == "" ?
-                    null : ajoAttribution.Get<string>(AdjustUtils.KeyNetwork);
-                adjustAttribution.Campaign = ajoAttribution.Get<string>(AdjustUtils.KeyCampaign) == "" ?
-                    null : ajoAttribution.Get<string>(AdjustUtils.KeyCampaign);
-                adjustAttribution.Adgroup = ajoAttribution.Get<string>(AdjustUtils.KeyAdgroup) == "" ?
-                    null : ajoAttribution.Get<string>(AdjustUtils.KeyAdgroup);
-                adjustAttribution.Creative = ajoAttribution.Get<string>(AdjustUtils.KeyCreative) == "" ?
-                    null : ajoAttribution.Get<string>(AdjustUtils.KeyCreative);
-                adjustAttribution.ClickLabel = ajoAttribution.Get<string>(AdjustUtils.KeyClickLabel) == "" ?
-                    null : ajoAttribution.Get<string>(AdjustUtils.KeyClickLabel);
-                adjustAttribution.CostType = ajoAttribution.Get<string>(AdjustUtils.KeyCostType) == "" ?
-                    null : ajoAttribution.Get<string>(AdjustUtils.KeyCostType);
-                AndroidJavaObject ajoCostAmount = ajoAttribution.Get<AndroidJavaObject>(AdjustUtils.KeyCostAmount) == null ?
-                    null : ajoAttribution.Get<AndroidJavaObject>(AdjustUtils.KeyCostAmount);
-                if (ajoCostAmount == null)
-                {
-                    adjustAttribution.CostAmount = null;
-                }
-                else
-                {
-                    double costAmount = ajoCostAmount.Call<double>("doubleValue");
-                    adjustAttribution.CostAmount = costAmount;
-                }
-                adjustAttribution.CostCurrency = ajoAttribution.Get<string>(AdjustUtils.KeyCostCurrency) == "" ?
-                    null : ajoAttribution.Get<string>(AdjustUtils.KeyCostCurrency);
-                adjustAttribution.FbInstallReferrer = ajoAttribution.Get<string>(AdjustUtils.KeyFbInstallReferrer) == "" ?
-                    null : ajoAttribution.Get<string>(AdjustUtils.KeyFbInstallReferrer);
+                        AdjustAttribution adjustAttribution = new AdjustAttribution
+                        {
+                            TrackerName = AdjustUtils.GetValueOrEmptyToNull(ajoAttribution.Get<string>(AdjustUtils.KeyTrackerName)),
+                            TrackerToken = AdjustUtils.GetValueOrEmptyToNull(ajoAttribution.Get<string>(AdjustUtils.KeyTrackerToken)),
+                            Network = AdjustUtils.GetValueOrEmptyToNull(ajoAttribution.Get<string>(AdjustUtils.KeyNetwork)),
+                            Campaign = AdjustUtils.GetValueOrEmptyToNull(ajoAttribution.Get<string>(AdjustUtils.KeyCampaign)),
+                            Adgroup = AdjustUtils.GetValueOrEmptyToNull(ajoAttribution.Get<string>(AdjustUtils.KeyAdgroup)),
+                            Creative = AdjustUtils.GetValueOrEmptyToNull(ajoAttribution.Get<string>(AdjustUtils.KeyCreative)),
+                            ClickLabel = AdjustUtils.GetValueOrEmptyToNull(ajoAttribution.Get<string>(AdjustUtils.KeyClickLabel)),
+                            CostType = AdjustUtils.GetValueOrEmptyToNull(ajoAttribution.Get<string>(AdjustUtils.KeyCostType)),
+                            CostCurrency = AdjustUtils.GetValueOrEmptyToNull(ajoAttribution.Get<string>(AdjustUtils.KeyCostCurrency)),
+                            FbInstallReferrer = AdjustUtils.GetValueOrEmptyToNull(ajoAttribution.Get<string>(AdjustUtils.KeyFbInstallReferrer))
+                        };
 
-                this.callback(adjustAttribution);
+                        using (AndroidJavaObject ajoCostAmount = ajoAttribution.Get<AndroidJavaObject>(AdjustUtils.KeyCostAmount))
+                        {
+                            adjustAttribution.CostAmount = ajoCostAmount != null ? ajoCostAmount.Call<double>("doubleValue") : (double?)null;
+                        }
+
+                        string jsonResponse = ajoAttribution.Get<string>(AdjustUtils.KeyJsonResponse);
+                        if (jsonResponse != null) {
+                            var jsonResponseNode = JSON.Parse(jsonResponse);
+                            if (jsonResponseNode != null && jsonResponseNode.AsObject != null)
+                            {
+                                adjustAttribution.JsonResponse = new Dictionary<string, object>();
+                                AdjustUtils.WriteJsonResponseDictionary(jsonResponseNode.AsObject, adjustAttribution.JsonResponse);
+                            }
+                        }
+
+                        if (callback != null)
+                        {
+                            callback.Invoke(adjustAttribution);
+                        }
+                    }
+                    catch (Exception)
+                    {
+                        // JSON response reading failed.
+                    }
+                });
             }
         }
 
@@ -1147,7 +1319,8 @@ namespace AdjustSdk
         {
             private Action<string> callback;
 
-            public AmazonAdIdReadListener(Action<string> pCallback) : base("com.adjust.sdk.OnAmazonAdIdReadListener")
+            public AmazonAdIdReadListener(Action<string> pCallback) 
+                : base("com.adjust.sdk.OnAmazonAdIdReadListener")
             {
                 this.callback = pCallback;
             }
@@ -1161,7 +1334,13 @@ namespace AdjustSdk
                     return;
                 }
 
-                this.callback(amazonAdId);
+                AdjustThreadDispatcher.RunOnMainThread(() =>
+                {
+                    if (callback != null)
+                    {
+                        callback.Invoke(amazonAdId);
+                    }
+                });
             }
         }
 
@@ -1170,7 +1349,8 @@ namespace AdjustSdk
             private Action<string> callback;
             private string sdkPrefix;
 
-            public SdkVersionReadListener(Action<string> pCallback, string sdkPrefix) : base("com.adjust.sdk.OnSdkVersionReadListener")
+            public SdkVersionReadListener(Action<string> pCallback, string sdkPrefix) 
+                : base("com.adjust.sdk.OnSdkVersionReadListener")
             {
                 this.callback = pCallback;
                 this.sdkPrefix = sdkPrefix;
@@ -1185,7 +1365,13 @@ namespace AdjustSdk
                     return;
                 }
 
-                this.callback(this.sdkPrefix + "@" + sdkVersion);
+                AdjustThreadDispatcher.RunOnMainThread(() =>
+                {
+                    if (callback != null)
+                    {
+                        callback.Invoke(this.sdkPrefix + "@" + sdkVersion);
+                    }
+                });
             }
         }
 
@@ -1193,7 +1379,8 @@ namespace AdjustSdk
         {
             private Action<bool> callback;
 
-            public IsEnabledListener(Action<bool> pCallback) : base("com.adjust.sdk.OnIsEnabledListener")
+            public IsEnabledListener(Action<bool> pCallback) 
+                : base("com.adjust.sdk.OnIsEnabledListener")
             {
                 this.callback = pCallback;
             }
@@ -1207,7 +1394,13 @@ namespace AdjustSdk
                     return;
                 }
 
-                this.callback(isEnabled);
+                AdjustThreadDispatcher.RunOnMainThread(() =>
+                {
+                    if (callback != null)
+                    {
+                        callback.Invoke(isEnabled);
+                    }
+                });
             }
         }
 
@@ -1215,7 +1408,8 @@ namespace AdjustSdk
         {
             private Action<string> callback;
 
-            public LastDeeplinkListener(Action<string> pCallback) : base("com.adjust.sdk.OnLastDeeplinkReadListener")
+            public LastDeeplinkListener(Action<string> pCallback) 
+                : base("com.adjust.sdk.OnLastDeeplinkReadListener")
             {
                 this.callback = pCallback;
             }
@@ -1229,14 +1423,14 @@ namespace AdjustSdk
                     return;
                 }
 
-                if (ajoLastDeeplink == null)
+                AdjustThreadDispatcher.RunOnMainThread(() =>
                 {
-                    this.callback(null);
-                }
-                else
-                {
-                    this.callback(ajoLastDeeplink.Call<string>("toString"));
-                }
+                    string deeplink = ajoLastDeeplink != null ? ajoLastDeeplink.Call<string>("toString") : null;
+                    if (callback != null)
+                    {
+                        callback.Invoke(deeplink);
+                    }
+                });
             }
         }
     }

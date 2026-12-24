@@ -40,7 +40,6 @@ namespace AppLovinMax.Internal
             executor.hideFlags = HideFlags.HideAndDontSave;
             DontDestroyOnLoad(executor);
             instance = executor.AddComponent<MaxEventExecutor>();
-            MaxSdkLogger.UserError("MaxEventExecutor has been initialized...");
         }
 
         #region Public API

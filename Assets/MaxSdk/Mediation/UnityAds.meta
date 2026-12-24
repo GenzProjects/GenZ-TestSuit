@@ -1,5 +1,8 @@
 fileFormatVersion: 2
-guid: c52357582482a4aa99c6e7adb3edece6
+guid: 65275fe8716b147f2a622c8018ca68d2
+labels:
+- al_max
+- al_max_export_path-MaxSdk/Mediation/UnityAds
 folderAsset: yes
 DefaultImporter:
   externalObjects: {}

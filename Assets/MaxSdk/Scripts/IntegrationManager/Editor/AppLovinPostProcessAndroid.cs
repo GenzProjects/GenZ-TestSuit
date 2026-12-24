@@ -166,7 +166,7 @@ namespace AppLovinMax.Scripts.IntegrationManager.Editor
 
             var metaDataElements = elementApplication.Descendants().Where(element => element.Name.LocalName.Equals("meta-data"));
 
-            //EnableVerboseLoggingIfNeeded(elementApplication);
+            EnableVerboseLoggingIfNeeded(elementApplication);
             AddGoogleApplicationIdIfNeeded(elementApplication, metaDataElements);
             AddGoogleOptimizationFlagsIfNeeded(elementApplication, metaDataElements);
             DisableAutoInitIfNeeded(elementApplication, metaDataElements);

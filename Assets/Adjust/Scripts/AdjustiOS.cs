@@ -8,7 +8,7 @@ namespace AdjustSdk
 #if UNITY_IOS
     public class AdjustiOS
     {
-        private const string sdkPrefix = "unity5.0.2";
+        private const string sdkPrefix = "unity5.4.3";
 
         // app callbacks as method parameters
         private static List<Action<bool>> appIsEnabledGetterCallbacks;
@@ -19,8 +19,10 @@ namespace AdjustSdk
         private static List<Action<string>> appLastDeeplinkGetterCallbacks;
         private static List<Action<string>> appSdkVersionGetterCallbacks;
         private static List<Action<int>> appAttCallbacks;
-        private static Action<AdjustPurchaseVerificationResult> appPurchaseVerificationCallback;
-        private static Action<AdjustPurchaseVerificationResult> appVerifyAndTrackCallback;
+        private static Dictionary<int, Action<AdjustPurchaseVerificationResult>> appPurchaseVerificationCallbacks;
+        private static Dictionary<int, Action<AdjustPurchaseVerificationResult>> appVerifyAndTrackCallbacks;
+        private static int nextPurchaseVerificationCallbackId = 0;
+        private static int nextVerifyAndTrackCallbackId = 0;
         private static Action<string> appResolvedDeeplinkCallback;
         private static Action<string> appSkanErrorCallback;
 
@@ -49,6 +51,8 @@ namespace AdjustSdk
             string defaultTracker,
             string externalDeviceId,
             string jsonUrlStrategyDomains,
+            string storeName,
+            string storeAppId,
             int allowSuppressLogLevel,
             int logLevel,
             int attConsentWaitingInterval,
@@ -59,10 +63,13 @@ namespace AdjustSdk
             int isSendingInBackgroundEnabled,
             int isAdServicesEnabled,
             int isIdfaReadingEnabled,
+            int isIdfvReadingEnabled,
             int isSkanAttributionEnabled,
             int isLinkMeEnabled,
             int isCostDataInAttributionEnabled,
             int isDeviceIdsReadingOnceEnabled,
+            int isAppTrackingTransparencyUsageEnabled,
+            int isFirstSessionDelayEnabled,
             int isDeferredDeeplinkOpeningEnabled,
             AdjustDelegateAttributionCallback attributionCallback,
             AdjustDelegateEventSuccessCallback eventSuccessCallback,
@@ -100,7 +107,7 @@ namespace AdjustSdk
         private static extern void _AdjustSetPushToken(string pushToken);
 
         [DllImport("__Internal")]
-        private static extern void _AdjustProcessDeeplink(string deeplink);
+        private static extern void _AdjustProcessDeeplink(string deeplink, string referrer);
 
         private delegate void AdjustDelegateResolvedDeeplinkCallback(string deeplink);
         [DllImport("__Internal")]
@@ -224,14 +231,15 @@ namespace AdjustSdk
         [DllImport("__Internal")]
         private static extern void _AdjustTrackSubsessionEnd();
 
-        private delegate void AdjustDelegatePurchaseVerificationCallback(string verificationResult);
+        private delegate void AdjustDelegatePurchaseVerificationCallback(string verificationResult, int callbackId);
         [DllImport("__Internal")]
         private static extern void _AdjustVerifyAppStorePurchase(
             string transactionId,
             string productId,
+            int callbackId,
             AdjustDelegatePurchaseVerificationCallback callback);
 
-        private delegate void AdjustDelegateVerifyAndTrackCallback(string verificationResult);
+        private delegate void AdjustDelegateVerifyAndTrackCallback(string verificationResult, int callbackId);
         [DllImport("__Internal")]
         private static extern void _AdjustVerifyAndTrackAppStorePurchase(
             string eventToken,
@@ -243,7 +251,20 @@ namespace AdjustSdk
             string deduplicationId,
             string jsonCallbackParameters,
             string jsonPartnerParameters,
-            AdjustDelegatePurchaseVerificationCallback callback);
+            int verificationCallbackId,
+            AdjustDelegateVerifyAndTrackCallback callback);
+
+        [DllImport("__Internal")]
+        private static extern void _AdjustEndFirstSessionDelay();
+
+        [DllImport("__Internal")]
+        private static extern void _AdjustEnableCoppaComplianceInDelay();
+
+        [DllImport("__Internal")]
+        private static extern void _AdjustDisableCoppaComplianceInDelay();
+
+        [DllImport("__Internal")]
+        private static extern void _AdjustSetExternalDeviceIdInDelay(string externalDeviceId);
 
         // public API
         public AdjustiOS() {}
@@ -256,6 +277,13 @@ namespace AdjustSdk
             string externalDeviceId = adjustConfig.ExternalDeviceId != null ? adjustConfig.ExternalDeviceId : "ADJ_INVALID";
             string stringJsonUrlStrategyDomains = AdjustUtils.ConvertReadOnlyCollectionToJson(
                 adjustConfig.UrlStrategyDomains != null ? adjustConfig.UrlStrategyDomains.AsReadOnly() : null);
+            string storeName = "ADJ_INVALID";
+            string storeAppId = "ADJ_INVALID";
+            if (adjustConfig.StoreInfo != null)
+            {
+                storeName = adjustConfig.StoreInfo.StoreName != null ? adjustConfig.StoreInfo.StoreName : "ADJ_INVALID";
+                storeAppId = adjustConfig.StoreInfo.StoreAppId != null ? adjustConfig.StoreInfo.StoreAppId : "ADJ_INVALID";
+            }
             int attConsentWaitingInterval = AdjustUtils.ConvertInt(adjustConfig.AttConsentWaitingInterval);
             int eventDeduplicationIdsMaxSize = AdjustUtils.ConvertInt(adjustConfig.EventDeduplicationIdsMaxSize);
             int logLevel = AdjustUtils.ConvertLogLevel(adjustConfig.LogLevel);
@@ -263,12 +291,15 @@ namespace AdjustSdk
             int isSendingInBackgroundEnabled = AdjustUtils.ConvertBool(adjustConfig.IsSendingInBackgroundEnabled);
             int isAdServicesEnabled = AdjustUtils.ConvertBool(adjustConfig.IsAdServicesEnabled);
             int isIdfaReadingEnabled = AdjustUtils.ConvertBool(adjustConfig.IsIdfaReadingEnabled);
+            int isIdfvReadingEnabled = AdjustUtils.ConvertBool(adjustConfig.IsIdfvReadingEnabled);
             int allowSuppressLogLevel = AdjustUtils.ConvertBool(adjustConfig.AllowSuppressLogLevel);
             int isDeferredDeeplinkOpeningEnabled = AdjustUtils.ConvertBool(adjustConfig.IsDeferredDeeplinkOpeningEnabled);
             int isSkanAttributionEnabled = AdjustUtils.ConvertBool(adjustConfig.IsSkanAttributionEnabled);
             int isLinkMeEnabled = AdjustUtils.ConvertBool(adjustConfig.IsLinkMeEnabled);
             int isCostDataInAttributionEnabled = AdjustUtils.ConvertBool(adjustConfig.IsCostDataInAttributionEnabled);
             int isDeviceIdsReadingOnceEnabled = AdjustUtils.ConvertBool(adjustConfig.IsDeviceIdsReadingOnceEnabled);
+            int isAppTrackingTransparencyUsageEnabled = AdjustUtils.ConvertBool(adjustConfig.IsAppTrackingTransparencyUsageEnabled);
+            int isFirstSessionDelayEnabled = AdjustUtils.ConvertBool(adjustConfig.IsFirstSessionDelayEnabled);
             int shouldUseSubdomains = AdjustUtils.ConvertBool(adjustConfig.ShouldUseSubdomains);
             int isDataResidency = AdjustUtils.ConvertBool(adjustConfig.IsDataResidency);
             appAttributionCallback = adjustConfig.AttributionChangedDelegate;
@@ -286,6 +317,8 @@ namespace AdjustSdk
                 defaultTracker,
                 externalDeviceId,
                 stringJsonUrlStrategyDomains,
+                storeName,
+                storeAppId,
                 allowSuppressLogLevel,
                 logLevel,
                 attConsentWaitingInterval,
@@ -296,10 +329,13 @@ namespace AdjustSdk
                 isSendingInBackgroundEnabled,
                 isAdServicesEnabled,
                 isIdfaReadingEnabled,
+                isIdfvReadingEnabled,
                 isSkanAttributionEnabled,
                 isLinkMeEnabled,
                 isCostDataInAttributionEnabled,
                 isDeviceIdsReadingOnceEnabled,
+                isAppTrackingTransparencyUsageEnabled,
+                isFirstSessionDelayEnabled,
                 isDeferredDeeplinkOpeningEnabled,
                 AttributionCallbackMonoPInvoke,
                 EventSuccessCallbackMonoPInvoke,
@@ -356,7 +392,7 @@ namespace AdjustSdk
 
         public static void ProcessDeeplink(AdjustDeeplink adjustDeeplink)
         {
-            _AdjustProcessDeeplink(adjustDeeplink.Deeplink);
+            _AdjustProcessDeeplink(adjustDeeplink.Deeplink, adjustDeeplink.Referrer);
         }
 
         public static void AddGlobalPartnerParameter(string key, string value)
@@ -566,11 +602,19 @@ namespace AdjustSdk
         {
             string transactionId = purchase.TransactionId;
             string productId = purchase.ProductId;
-            appPurchaseVerificationCallback = callback;
+            
+            if (appPurchaseVerificationCallbacks == null)
+            {
+                appPurchaseVerificationCallbacks = new Dictionary<int, Action<AdjustPurchaseVerificationResult>>();
+            }
+            
+            int callbackId = ++nextPurchaseVerificationCallbackId;
+            appPurchaseVerificationCallbacks[callbackId] = callback;
             
             _AdjustVerifyAppStorePurchase(
                 transactionId,
                 productId,
+                callbackId,
                 PurchaseVerificationCallbackMonoPInvoke);
         }
 
@@ -593,7 +637,14 @@ namespace AdjustSdk
             string deduplicationId = adjustEvent.DeduplicationId;
             string stringJsonCallbackParameters = AdjustUtils.ConvertReadOnlyCollectionOfPairsToJson(adjustEvent.CallbackParameters);
             string stringJsonPartnerParameters = AdjustUtils.ConvertReadOnlyCollectionOfPairsToJson(adjustEvent.PartnerParameters);
-            appVerifyAndTrackCallback = callback;
+            
+            if (appVerifyAndTrackCallbacks == null)
+            {
+                appVerifyAndTrackCallbacks = new Dictionary<int, Action<AdjustPurchaseVerificationResult>>();
+            }
+            
+            int verificationCallbackId = ++nextVerifyAndTrackCallbackId;
+            appVerifyAndTrackCallbacks[verificationCallbackId] = callback;
 
             _AdjustVerifyAndTrackAppStorePurchase(
                 eventToken,
@@ -605,7 +656,28 @@ namespace AdjustSdk
                 deduplicationId,
                 stringJsonCallbackParameters,
                 stringJsonPartnerParameters,
+                verificationCallbackId,
                 VerifyAndTrackCallbackMonoPInvoke);
+        }
+
+        public static void EndFirstSessionDelay()
+        {
+            _AdjustEndFirstSessionDelay();
+        }
+
+        public static void EnableCoppaComplianceInDelay()
+        {
+            _AdjustEnableCoppaComplianceInDelay();
+        }
+
+        public static void DisableCoppaComplianceInDelay()
+        {
+            _AdjustDisableCoppaComplianceInDelay();
+        }
+
+        public static void SetExternalDeviceIdInDelay(string externalDeviceId)
+        {
+            _AdjustSetExternalDeviceIdInDelay(externalDeviceId);
         }
 
         // used for testing only (don't use this in your app)
@@ -694,192 +766,355 @@ namespace AdjustSdk
 
         // MonoPInvokeCallback methods as method parameters
         [AOT.MonoPInvokeCallback(typeof(AdjustDelegateIsEnabledGetter))]
-        private static void IsEnabledGetterMonoPInvoke(bool isEnabled) {
-            if (appIsEnabledGetterCallbacks != null)
+        private static void IsEnabledGetterMonoPInvoke(bool isEnabled)
+        {
+            if (appIsEnabledGetterCallbacks == null)
+            {
+                return;
+            }
+
+            AdjustThreadDispatcher.RunOnMainThread(() =>
             {
                 foreach (Action<bool> callback in appIsEnabledGetterCallbacks)
                 {
-                    callback(isEnabled);
+                    if (callback != null)
+                    {
+                        callback.Invoke(isEnabled);
+                    }
                 }
                 appIsEnabledGetterCallbacks.Clear();
-            }
+            });
         }
 
         [AOT.MonoPInvokeCallback(typeof(AdjustDelegateAttributionGetter))]
-        private static void AttributionGetterMonoPInvoke(string attribution) {
-            if (appAttributionGetterCallbacks != null)
+        private static void AttributionGetterMonoPInvoke(string attribution)
+        {
+            if (appAttributionGetterCallbacks == null)
+            {
+                return;
+            }
+
+            AdjustThreadDispatcher.RunOnMainThread(() =>
             {
                 foreach (Action<AdjustAttribution> callback in appAttributionGetterCallbacks)
                 {
-                    callback(new AdjustAttribution(attribution));    
+                    if (callback != null)
+                    {
+                        callback.Invoke(new AdjustAttribution(attribution));
+                    }
                 }
                 appAttributionGetterCallbacks.Clear();
-            }
+            });
         }
 
         [AOT.MonoPInvokeCallback(typeof(AdjustDelegateAdidGetter))]
-        private static void AdidGetterMonoPInvoke(string adid) {
-            if (appAdidGetterCallbacks != null)
+        private static void AdidGetterMonoPInvoke(string adid)
+        {
+            if (appAdidGetterCallbacks == null)
+            {
+                return;
+            }
+
+            AdjustThreadDispatcher.RunOnMainThread(() =>
             {
                 foreach (Action<string> callback in appAdidGetterCallbacks)
                 {
-                    callback(adid);
+                    if (callback != null)
+                    {
+                        callback.Invoke(adid);
+                    }
                 }
                 appAdidGetterCallbacks.Clear();
-            }
+            });
         }
 
         [AOT.MonoPInvokeCallback(typeof(AdjustDelegateIdfaGetter))]
-        private static void IdfaGetterMonoPInvoke(string idfa) {
-            if (appIdfaGetterCallbacks != null)
+        private static void IdfaGetterMonoPInvoke(string idfa)
+        {
+            if (appIdfaGetterCallbacks == null)
+            {
+                return;
+            }
+
+            AdjustThreadDispatcher.RunOnMainThread(() =>
             {
                 foreach (Action<string> callback in appIdfaGetterCallbacks)
                 {
-                    callback(idfa);
+                    if (callback != null)
+                    {
+                        callback.Invoke(idfa);
+                    }
                 }
                 appIdfaGetterCallbacks.Clear();
-            }
+            });
         }
 
         [AOT.MonoPInvokeCallback(typeof(AdjustDelegateIdfvGetter))]
-        private static void IdfvGetterMonoPInvoke(string idfv) {
-            if (appIdfvGetterCallbacks != null)
+        private static void IdfvGetterMonoPInvoke(string idfv)
+        {
+            if (appIdfvGetterCallbacks == null)
             {
-                foreach (Action<string> callback in appIdfaGetterCallbacks)
+                return;
+            }
+
+            AdjustThreadDispatcher.RunOnMainThread(() =>
+            {
+                foreach (Action<string> callback in appIdfvGetterCallbacks)
                 {
-                    callback(idfv);
+                    if (callback != null)
+                    {
+                        callback.Invoke(idfv);
+                    }
                 }
                 appIdfvGetterCallbacks.Clear();
-            }
+            });
         }
 
         [AOT.MonoPInvokeCallback(typeof(AdjustDelegateLastDeeplinkGetter))]
-        private static void LastDeeplinkGetterMonoPInvoke(string lastDeeplink) {
-            if (appLastDeeplinkGetterCallbacks != null)
+        private static void LastDeeplinkGetterMonoPInvoke(string lastDeeplink)
+        {
+            if (appLastDeeplinkGetterCallbacks == null)
+            {
+                return;
+            }
+
+            AdjustThreadDispatcher.RunOnMainThread(() =>
             {
                 foreach (Action<string> callback in appLastDeeplinkGetterCallbacks)
                 {
-                    callback(lastDeeplink);
+                    if (callback != null)
+                    {
+                        callback.Invoke(lastDeeplink);
+                    }
                 }
                 appLastDeeplinkGetterCallbacks.Clear();
-            }
+            });
         }
 
         [AOT.MonoPInvokeCallback(typeof(AdjustDelegateSdkVersionGetter))]
-        private static void SdkVersionGetterMonoPInvoke(string sdkVersion) {
-            if (appSdkVersionGetterCallbacks != null)
+        private static void SdkVersionGetterMonoPInvoke(string sdkVersion)
+        {
+            if (appSdkVersionGetterCallbacks == null)
+            {
+                return;
+            }
+
+            AdjustThreadDispatcher.RunOnMainThread(() =>
             {
                 foreach (Action<string> callback in appSdkVersionGetterCallbacks)
                 {
-                    callback(sdkPrefix + "@" + sdkVersion);
+                    if (callback != null)
+                    {
+                        callback.Invoke(sdkPrefix + "@" + sdkVersion);
+                    }
                 }
                 appSdkVersionGetterCallbacks.Clear();
-            }
+            });
         }
 
         [AOT.MonoPInvokeCallback(typeof(AdjustDelegateAttCallback))]
-        private static void AttCallbackMonoPInvoke(int status) {
-            if (appAttCallbacks != null)
+        private static void AttCallbackMonoPInvoke(int status)
+        {
+            if (appAttCallbacks == null)
+            {
+                return;
+            }
+
+            AdjustThreadDispatcher.RunOnMainThread(() =>
             {
                 foreach (Action<int> callback in appAttCallbacks)
                 {
-                    callback(status);
+                    if (callback != null)
+                    {
+                        callback.Invoke(status);
+                    }
                 }
                 appAttCallbacks.Clear();
-            }
+            });
         }
 
         [AOT.MonoPInvokeCallback(typeof(AdjustDelegatePurchaseVerificationCallback))]
-        private static void PurchaseVerificationCallbackMonoPInvoke(string verificationResult) {
-            if (appPurchaseVerificationCallback != null)
+        private static void PurchaseVerificationCallbackMonoPInvoke(string verificationResult, int callbackId)
+        {
+            if (appPurchaseVerificationCallbacks == null || !appPurchaseVerificationCallbacks.ContainsKey(callbackId))
             {
-                appPurchaseVerificationCallback(new AdjustPurchaseVerificationResult(verificationResult));
-                appPurchaseVerificationCallback = null;
+                return;
             }
+
+            AdjustThreadDispatcher.RunOnMainThread(() =>
+            {
+                if (appPurchaseVerificationCallbacks != null && appPurchaseVerificationCallbacks.ContainsKey(callbackId))
+                {
+                    Action<AdjustPurchaseVerificationResult> callback = appPurchaseVerificationCallbacks[callbackId];
+                    appPurchaseVerificationCallbacks.Remove(callbackId);
+                    
+                    if (callback != null)
+                    {
+                        callback.Invoke(new AdjustPurchaseVerificationResult(verificationResult));
+                    }
+                }
+            });
         }
 
         [AOT.MonoPInvokeCallback(typeof(AdjustDelegateVerifyAndTrackCallback))]
-        private static void VerifyAndTrackCallbackMonoPInvoke(string verificationResult) {
-            if (appVerifyAndTrackCallback != null)
+        private static void VerifyAndTrackCallbackMonoPInvoke(string verificationResult, int callbackId)
+        {
+            if (appVerifyAndTrackCallbacks == null || !appVerifyAndTrackCallbacks.ContainsKey(callbackId))
             {
-                appVerifyAndTrackCallback(new AdjustPurchaseVerificationResult(verificationResult));
-                appVerifyAndTrackCallback = null;
+                return;
             }
+
+            AdjustThreadDispatcher.RunOnMainThread(() =>
+            {
+                if (appVerifyAndTrackCallbacks != null && appVerifyAndTrackCallbacks.ContainsKey(callbackId))
+                {
+                    Action<AdjustPurchaseVerificationResult> callback = appVerifyAndTrackCallbacks[callbackId];
+                    appVerifyAndTrackCallbacks.Remove(callbackId);
+                    
+                    if (callback != null)
+                    {
+                        callback.Invoke(new AdjustPurchaseVerificationResult(verificationResult));
+                    }
+                }
+            });
         }
 
         [AOT.MonoPInvokeCallback(typeof(AdjustDelegateResolvedDeeplinkCallback))]
-        private static void ResolvedDeeplinkCallbackMonoPInvoke(string deeplink) {
-            if (appResolvedDeeplinkCallback != null)
+        private static void ResolvedDeeplinkCallbackMonoPInvoke(string deeplink)
+        {
+            if (appResolvedDeeplinkCallback == null)
             {
-                appResolvedDeeplinkCallback(deeplink);
-                appResolvedDeeplinkCallback = null;
+                return;
             }
+
+            AdjustThreadDispatcher.RunOnMainThread(() =>
+            {
+                if (appResolvedDeeplinkCallback != null)
+                {
+                    appResolvedDeeplinkCallback.Invoke(deeplink);
+                    appResolvedDeeplinkCallback = null;
+                }
+            });
         }
 
         [AOT.MonoPInvokeCallback(typeof(AdjustDelegateSkanErrorCallback))]
-        private static void SkanErrorCallbackMonoPInvoke(string error) {
-            if (appSkanErrorCallback != null)
+        private static void SkanErrorCallbackMonoPInvoke(string error)
+        {
+            if (appSkanErrorCallback == null)
             {
-                appSkanErrorCallback(error);
-                appSkanErrorCallback = null;
+                return;
             }
+
+            AdjustThreadDispatcher.RunOnMainThread(() =>
+            {
+                if (appSkanErrorCallback != null)
+                {
+                    appSkanErrorCallback.Invoke(error);
+                    appSkanErrorCallback = null;
+                }
+            });
         }
 
         // MonoPInvokeCallback methods as subscriptions
         [AOT.MonoPInvokeCallback(typeof(AdjustDelegateAttributionCallback))]
-        private static void AttributionCallbackMonoPInvoke(string attribution) {
-            if (appAttributionCallback != null)
+        private static void AttributionCallbackMonoPInvoke(string attribution)
+        {
+            if (appAttributionCallback == null)
+            {
+                return;
+            }
+
+            AdjustThreadDispatcher.RunOnMainThread(() =>
             {
                 appAttributionCallback(new AdjustAttribution(attribution));
-            }
+            });
         }
 
         [AOT.MonoPInvokeCallback(typeof(AdjustDelegateSessionSuccessCallback))]
-        private static void SessionSuccessCallbackMonoPInvoke(string sessionSuccess) {
-            if (appSessionSuccessCallback != null)
+        private static void SessionSuccessCallbackMonoPInvoke(string sessionSuccess)
+        {
+            if (appSessionSuccessCallback == null)
+            {
+                return;
+            }
+
+            AdjustThreadDispatcher.RunOnMainThread(() =>
             {
                 appSessionSuccessCallback(new AdjustSessionSuccess(sessionSuccess));
-            }
+            });
         }
 
         [AOT.MonoPInvokeCallback(typeof(AdjustDelegateSessionFailureCallback))]
-        private static void SessionFailureCallbackMonoPInvoke(string sessionFailure) {
-            if (appSessionFailureCallback != null)
+        private static void SessionFailureCallbackMonoPInvoke(string sessionFailure)
+        {
+            if (appSessionFailureCallback == null)
+            {
+                return;
+            }
+
+            AdjustThreadDispatcher.RunOnMainThread(() =>
             {
                 appSessionFailureCallback(new AdjustSessionFailure(sessionFailure));
-            }
+            });
         }
 
         [AOT.MonoPInvokeCallback(typeof(AdjustDelegateEventSuccessCallback))]
-        private static void EventSuccessCallbackMonoPInvoke(string eventSuccess) {
-            if (appEventSuccessCallback != null)
+        private static void EventSuccessCallbackMonoPInvoke(string eventSuccess)
+        {
+            if (appEventSuccessCallback == null)
+            {
+                return;
+            }
+
+            AdjustThreadDispatcher.RunOnMainThread(() =>
             {
                 appEventSuccessCallback(new AdjustEventSuccess(eventSuccess));
-            }
+            });
         }
 
         [AOT.MonoPInvokeCallback(typeof(AdjustDelegateEventFailureCallback))]
-        private static void EventFailureCallbackMonoPInvoke(string eventFailure) {
-            if (appEventFailureCallback != null)
+        private static void EventFailureCallbackMonoPInvoke(string eventFailure)
+        {
+            if (appEventFailureCallback == null)
+            {
+                return;
+            }
+
+            AdjustThreadDispatcher.RunOnMainThread(() =>
             {
                 appEventFailureCallback(new AdjustEventFailure(eventFailure));
-            }
+            });
         }
 
         [AOT.MonoPInvokeCallback(typeof(AdjustDelegateDeferredDeeplinkCallback))]
-        private static void DeferredDeeplinkCallbackMonoPInvoke(string deeplink) {
-            if (appDeferredDeeplinkCallback != null)
+        private static void DeferredDeeplinkCallbackMonoPInvoke(string deeplink)
+        {
+            if (appDeferredDeeplinkCallback == null)
+            {
+                return;
+            }
+
+            AdjustThreadDispatcher.RunOnMainThread(() =>
             {
                 appDeferredDeeplinkCallback(deeplink);
-            }
+            });
         }
 
         [AOT.MonoPInvokeCallback(typeof(AdjustDelegateSkanUpdatedCallback))]
-        private static void SkanUpdatedCallbackMonoPInvoke(string skanData) {
-            if (appSkanUpdatedCallback != null)
+        private static void SkanUpdatedCallbackMonoPInvoke(string skanData)
+        {
+            if (appSkanUpdatedCallback == null)
             {
-                appSkanUpdatedCallback(AdjustUtils.GetSkanUpdateDataDictionary(skanData));
+                return;
             }
+
+            AdjustThreadDispatcher.RunOnMainThread(() =>
+            {
+                if (appSkanUpdatedCallback != null)
+                {
+                    appSkanUpdatedCallback.Invoke(AdjustUtils.GetSkanUpdateDataDictionary(skanData));
+                }
+            });
         }
     }
 #endif
