@@ -8,5 +8,6 @@
     </androidPackages>
     <iosPods>
         <iosPod name="Adjust/AdjustGoogleOdm" version="5.4.3" minTargetSdk="12.0"/>
+        <iosPod name="GoogleAdsOnDeviceConversion" version="2.0.0" minTargetSdk="12.0"/>
     </iosPods>
 </dependencies>

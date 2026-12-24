@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3361a382e578a7249bb4b2e11cc91d36, type: 3}
   m_Name: GenZTestSuitConfig
   m_EditorClassIdentifier: 
-  configVersion: 14
+  configVersion: 15
   sdkScene: {fileID: 102900000, guid: 6f17c457ec077674d80d38ade5f31c13, type: 3}
   adsObjectName: Ads
   googleSheetUrl: https://docs.google.com/spreadsheets/d/1nd87c3FFAHqOhtNIN2ZqVyXlNlSfsQJo2YjL1wh9UMk/edit?gid=0#gid=0
@@ -66,22 +66,23 @@ MonoBehaviour:
     - Banner|BANNER
     - App Open|APP_OPEN
     maxAdapters:
-    - BidMachine|com.applovin.mediation:bidmachine-adapter|AppLovinMediationBidMachineAdapter
-    - Bigo Ads|com.applovin.mediation:bigoads-adapter|AppLovinMediationBigoAdsAdapter
-    - Pangle (ByteDance)|com.applovin.mediation:bytedance-adapter|AppLovinMediationByteDanceAdapter
-    - Meta Audience Network (Facebook)|com.applovin.mediation:facebook-adapter|AppLovinMediationFacebookAdapter
-    - DT Exchange (Fyber)|com.applovin.mediation:fyber-adapter|AppLovinMediationFyberAdapter
-    - Google AdMob|com.applovin.mediation:google-adapter|AppLovinMediationGoogleAdapter
-    - Google Ad Manager|com.applovin.mediation:google-ad-manager-adapter|AppLovinMediationGoogleAdManagerAdapter
-    - InMobi|com.applovin.mediation:inmobi-adapter|AppLovinMediationInMobiAdapter
-    - Mintegral|com.applovin.mediation:mintegral-adapter|AppLovinMediationMintegralAdapter
-    - Smaato|com.applovin.mediation:smaato-adapter|AppLovinMediationSmaatoAdapter
-    - Unity Ads|com.applovin.mediation:unityads-adapter|AppLovinMediationUnityAdsAdapter
-    - Liftoff Monetize (Vungle)|com.applovin.mediation:vungle-adapter|AppLovinMediationVungleAdapter
-    - Yandex|com.applovin.mediation:yandex-adapter|AppLovinMediationYandexAdapter
-    - YSO Network|com.applovin.mediation:yso-network-adapter|AppLovinMediationYSONetworkAdapter
-    - AdSurge (custom network)|com.adsurge.sdk:adapter-for-max|
-    - Helix / Voodoo ADN (custom network)|io.adn:adn-applovin-adapter|
+    - BidMachine|com.applovin.mediation:bidmachine-adapter|AppLovinMediationBidMachineAdapter|3.1.1.0.0
+    - Bigo Ads|com.applovin.mediation:bigoads-adapter|AppLovinMediationBigoAdsAdapter|4.9.3.0
+    - Pangle (ByteDance)|com.applovin.mediation:bytedance-adapter|AppLovinMediationByteDanceAdapter|6.3.1.1.0
+    - Meta Audience Network (Facebook)|com.applovin.mediation:facebook-adapter|AppLovinMediationFacebookAdapter|6.20.1.0
+    - DT Exchange (Fyber)|com.applovin.mediation:fyber-adapter|AppLovinMediationFyberAdapter|8.3.4.0
+    - Google AdMob|com.applovin.mediation:google-adapter|AppLovinMediationGoogleAdapter|11.13.0.0
+    - Google Ad Manager|com.applovin.mediation:google-ad-manager-adapter|AppLovinMediationGoogleAdManagerAdapter|11.13.0.0
+    - InMobi|com.applovin.mediation:inmobi-adapter|AppLovinMediationInMobiAdapter|10.8.6.0
+    - Mintegral|com.applovin.mediation:mintegral-adapter|AppLovinMediationMintegralAdapter|7.7.3.0.0
+    - Unity Ads|com.applovin.mediation:unityads-adapter|AppLovinMediationUnityAdsAdapter|4.12.5.0
+    - Liftoff Monetize (Vungle)|com.applovin.mediation:vungle-adapter|AppLovinMediationVungleAdapter|7.4.2.1
+    - Yandex|com.applovin.mediation:yandex-adapter|AppLovinMediationYandexAdapter|7.5.0.3
+    - YSO Network|com.applovin.mediation:yso-network-adapter|AppLovinMediationYSONetworkAdapter|1.1.31.1
+    - AdSurge (custom network)|com.adsurge.sdk:adapter-for-max|-|Android only for
+      now
+    - Helix / Voodoo ADN (custom network)|io.adn:adn-applovin-adapter|-|its iOS adapter
+      needs AppLovin MAX 8.6.6 or newer
     forbiddenAdapters:
     - IronSource|com.applovin.mediation:ironsource-adapter|AppLovinMediationIronSourceAdapter
     - IronSource SDK|com.ironsource.sdk:|IronSourceSDK
@@ -90,6 +91,21 @@ MonoBehaviour:
     iosAdapterPattern: ^AppLovinMediation\w+Adapter$|ApplovinAdapter|MaxAdapter
     skAdNetworkIds:
     - Helix / Voodoo ADN (custom network)|tskbem2b5g.skadnetwork
+    iosSdkVersions:
+    - Firebase|>=14.0.0
+    - Adjust|>=5.4.3
+    - EDM|1.2.190
+    - Google Mobile Ads|9.5.0
+    - AppLovin MAX|8.0.1
+    iosRequiredPods:
+    - Adjust/Native/Editor/Dependencies.xml|Adjust/AdjustGoogleOdm|5.4.3
+    - Adjust/Native/Editor/Dependencies.xml|GoogleAdsOnDeviceConversion|2.0.0
+    iosEmbeddedPods:
+    - AppLovinSDK
+    - InMobiSDK|AppLovinMediationInMobiAdapter
+    - YsoNetworkSDK|AppLovinMediationYSONetworkAdapter
+    - OMSDK_Appodeal|AppLovinMediationBidMachineAdapter
+    iosMinTarget: 15.0
     optionalUsesFeatures:
     - android.hardware.wifi
     - android.hardware.screen.portrait
